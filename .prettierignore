@@ -1,0 +1,6 @@
+contracts/
+scripts/
+spec/
+*.md
+pnpm-lock.yaml
+.claude/

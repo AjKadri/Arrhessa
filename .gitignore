@@ -1,0 +1,29 @@
+# Node
+node_modules/
+dist/
+.next/
+coverage/
+*.tsbuildinfo
+
+# Rust / CosmWasm
+target/
+artifacts/
+
+# Secrets
+.env
+.env.*
+!.env.example
+
+# Local data
+*.sqlite
+*.db
+
+# Internal notes (never tracked)
+PLAN-LANE-B.md
+PLAN-LANE-A.md
+HANDOFF.md
+
+# OS / editor
+.DS_Store
+.vscode/
+.idea/

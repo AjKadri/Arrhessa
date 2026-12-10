@@ -1,0 +1,11 @@
+{
+  "name": "@arrhessa/core",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": "./src/index.ts",
+  "dependencies": {
+    "@noble/curves": "^2.5.0",
+    "@noble/hashes": "^2.5.0"
+  }
+}

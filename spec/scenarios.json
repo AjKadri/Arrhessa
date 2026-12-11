@@ -168,7 +168,7 @@
     },
     {
       "name": "over_per_call_cap",
-      "description": "One call is signed for twice the per-call cap.",
+      "description": "One call is signed for twice the per-call cap: one cap is paid, the rest refused, a strike, no slash.",
       "initial_wallets": {
         "ada": "300000000"
       },
@@ -215,6 +215,17 @@
           },
           "expect_events": [
             {
+              "type": "settled",
+              "attributes": {
+                "passport_id": "1",
+                "payee": "summarise",
+                "seq": "1",
+                "cumulative_amount": "2000000",
+                "paid": "1000000",
+                "budget_remaining": "99000000"
+              }
+            },
+            {
               "type": "refused",
               "attributes": {
                 "passport_id": "1",
@@ -231,16 +242,6 @@
                 "owner_did": "did:test:ada",
                 "reason": "over_per_call_cap",
                 "strikes": "1"
-              }
-            },
-            {
-              "type": "slashed",
-              "attributes": {
-                "passport_id": "1",
-                "owner_did": "did:test:ada",
-                "payee": "summarise",
-                "amount": "2000000",
-                "bond_remaining": "198000000"
               }
             }
           ]
@@ -265,19 +266,19 @@
       "expect_final": {
         "passport": {
           "status": "active",
-          "budget_remaining": "100000000",
-          "bond": "198000000",
-          "spent_today": "0",
+          "budget_remaining": "99000000",
+          "bond": "200000000",
+          "spent_today": "1000000",
           "strikes": 1
         },
         "wallets": {
           "ada": "0",
-          "summarise": "2000000",
+          "summarise": "1000000",
           "translate": "0",
           "stranger": "0",
           "reporter": "0"
         },
-        "contract_balance": "298000000"
+        "contract_balance": "299000000"
       }
     },
     {
@@ -702,7 +703,7 @@
     },
     {
       "name": "third_strike_freezes",
-      "description": "Daily cap, unlisted payee and per-call cap: the third strike freezes the passport.",
+      "description": "Per-call cap, daily cap and unlisted payee: the third strike freezes, with 10 minutes' grace for settling.",
       "initial_wallets": {
         "ada": "400000000"
       },
@@ -717,7 +718,7 @@
                 "budget": "100000000",
                 "bond": "200000000",
                 "per_call_cap": "1000000",
-                "daily_cap": "2000000",
+                "daily_cap": "4000000",
                 "allowed": [
                   {
                     "payee": "summarise",
@@ -763,14 +764,61 @@
         },
         {
           "execute": {
+            "sender": "summarise",
+            "msg": {
+              "settle": {
+                "iou": {
+                  "passport_id": "1",
+                  "payee": "summarise",
+                  "cumulative_amount": "5000000",
+                  "seq": "3"
+                }
+              }
+            }
+          },
+          "expect_events": [
+            {
+              "type": "settled",
+              "attributes": {
+                "passport_id": "1",
+                "payee": "summarise",
+                "seq": "3",
+                "cumulative_amount": "5000000",
+                "paid": "1000000",
+                "budget_remaining": "97000000"
+              }
+            },
+            {
+              "type": "refused",
+              "attributes": {
+                "passport_id": "1",
+                "payee": "summarise",
+                "seq": "3",
+                "cumulative_amount": "5000000",
+                "reason": "over_per_call_cap"
+              }
+            },
+            {
+              "type": "strike",
+              "attributes": {
+                "passport_id": "1",
+                "owner_did": "did:test:ada",
+                "reason": "over_per_call_cap",
+                "strikes": "1"
+              }
+            }
+          ]
+        },
+        {
+          "execute": {
             "sender": "translate",
             "msg": {
               "settle": {
                 "iou": {
                   "passport_id": "1",
                   "payee": "translate",
-                  "cumulative_amount": "1000000",
-                  "seq": "1"
+                  "cumulative_amount": "2000000",
+                  "seq": "2"
                 }
               }
             }
@@ -781,8 +829,8 @@
               "attributes": {
                 "passport_id": "1",
                 "payee": "translate",
-                "seq": "1",
-                "cumulative_amount": "1000000",
+                "seq": "2",
+                "cumulative_amount": "2000000",
                 "reason": "over_daily_cap"
               }
             },
@@ -792,7 +840,7 @@
                 "passport_id": "1",
                 "owner_did": "did:test:ada",
                 "reason": "over_daily_cap",
-                "strikes": "1"
+                "strikes": "2"
               }
             },
             {
@@ -801,8 +849,8 @@
                 "passport_id": "1",
                 "owner_did": "did:test:ada",
                 "payee": "translate",
-                "amount": "1000000",
-                "bond_remaining": "199000000"
+                "amount": "2000000",
+                "bond_remaining": "198000000"
               }
             }
           ]
@@ -838,63 +886,7 @@
                 "passport_id": "1",
                 "owner_did": "did:test:ada",
                 "reason": "payee_not_allowed",
-                "strikes": "2"
-              }
-            },
-            {
-              "type": "slashed",
-              "attributes": {
-                "passport_id": "1",
-                "owner_did": "did:test:ada",
-                "payee": "stranger",
-                "amount": "1000000",
-                "bond_remaining": "198000000"
-              }
-            }
-          ]
-        },
-        {
-          "execute": {
-            "sender": "summarise",
-            "msg": {
-              "settle": {
-                "iou": {
-                  "passport_id": "1",
-                  "payee": "summarise",
-                  "cumulative_amount": "5000000",
-                  "seq": "3"
-                }
-              }
-            }
-          },
-          "expect_events": [
-            {
-              "type": "refused",
-              "attributes": {
-                "passport_id": "1",
-                "payee": "summarise",
-                "seq": "3",
-                "cumulative_amount": "5000000",
-                "reason": "over_per_call_cap"
-              }
-            },
-            {
-              "type": "strike",
-              "attributes": {
-                "passport_id": "1",
-                "owner_did": "did:test:ada",
-                "reason": "over_per_call_cap",
                 "strikes": "3"
-              }
-            },
-            {
-              "type": "slashed",
-              "attributes": {
-                "passport_id": "1",
-                "owner_did": "did:test:ada",
-                "payee": "summarise",
-                "amount": "3000000",
-                "bond_remaining": "195000000"
               }
             },
             {
@@ -908,6 +900,9 @@
           ]
         },
         {
+          "advance_seconds": 600
+        },
+        {
           "execute": {
             "sender": "translate",
             "msg": {
@@ -915,8 +910,50 @@
                 "iou": {
                   "passport_id": "1",
                   "payee": "translate",
-                  "cumulative_amount": "2000000",
-                  "seq": "2"
+                  "cumulative_amount": "3000000",
+                  "seq": "3"
+                }
+              }
+            }
+          },
+          "expect_events": [
+            {
+              "type": "settled",
+              "attributes": {
+                "passport_id": "1",
+                "payee": "translate",
+                "seq": "3",
+                "cumulative_amount": "3000000",
+                "paid": "1000000",
+                "budget_remaining": "96000000"
+              }
+            }
+          ]
+        },
+        {
+          "execute": {
+            "sender": "ada",
+            "msg": {
+              "withdraw": {
+                "passport_id": "1"
+              }
+            }
+          },
+          "expect_error": true
+        },
+        {
+          "advance_seconds": 1
+        },
+        {
+          "execute": {
+            "sender": "summarise",
+            "msg": {
+              "settle": {
+                "iou": {
+                  "passport_id": "1",
+                  "payee": "summarise",
+                  "cumulative_amount": "6000000",
+                  "seq": "4"
                 }
               }
             }
@@ -926,9 +963,9 @@
               "type": "refused",
               "attributes": {
                 "passport_id": "1",
-                "payee": "translate",
-                "seq": "2",
-                "cumulative_amount": "2000000",
+                "payee": "summarise",
+                "seq": "4",
+                "cumulative_amount": "6000000",
                 "reason": "frozen"
               }
             }
@@ -937,14 +974,14 @@
         {
           "execute": {
             "sender": "ada",
-            "funds": "2000000",
+            "funds": "300000000",
             "msg": {
               "create_passport": {
                 "agent_pubkey": "$agent_pubkey",
-                "budget": "1000000",
-                "bond": "1000000",
+                "budget": "100000000",
+                "bond": "200000000",
                 "per_call_cap": "1000000",
-                "daily_cap": "1000000",
+                "daily_cap": "50000000",
                 "allowed": [
                   {
                     "payee": "summarise",
@@ -958,25 +995,429 @@
               }
             }
           },
+          "expect_events": [],
           "expect_error": true
         }
       ],
       "expect_final": {
         "passport": {
           "status": "frozen",
-          "budget_remaining": "98000000",
-          "bond": "195000000",
-          "spent_today": "2000000",
+          "budget_remaining": "96000000",
+          "bond": "198000000",
+          "spent_today": "4000000",
           "strikes": 3
         },
         "wallets": {
           "ada": "100000000",
-          "summarise": "5000000",
-          "translate": "1000000",
-          "stranger": "1000000",
+          "summarise": "3000000",
+          "translate": "3000000",
+          "stranger": "0",
           "reporter": "0"
         },
-        "contract_balance": "293000000"
+        "contract_balance": "294000000"
+      }
+    },
+    {
+      "name": "stolen_key_unlisted_payee",
+      "description": "A thief with the agent key pays themselves: nothing leaves the budget or the bond.",
+      "initial_wallets": {
+        "ada": "300000000"
+      },
+      "steps": [
+        {
+          "execute": {
+            "sender": "ada",
+            "funds": "300000000",
+            "msg": {
+              "create_passport": {
+                "agent_pubkey": "$agent_pubkey",
+                "budget": "100000000",
+                "bond": "200000000",
+                "per_call_cap": "1000000",
+                "daily_cap": "50000000",
+                "allowed": [
+                  {
+                    "payee": "summarise",
+                    "allowance": "5000000"
+                  },
+                  {
+                    "payee": "translate",
+                    "allowance": "5000000"
+                  }
+                ]
+              }
+            }
+          },
+          "expect_events": []
+        },
+        {
+          "execute": {
+            "sender": "stranger",
+            "msg": {
+              "settle": {
+                "iou": {
+                  "passport_id": "1",
+                  "payee": "stranger",
+                  "cumulative_amount": "100000000",
+                  "seq": "1000"
+                }
+              }
+            }
+          },
+          "expect_events": [
+            {
+              "type": "refused",
+              "attributes": {
+                "passport_id": "1",
+                "payee": "stranger",
+                "seq": "1000",
+                "cumulative_amount": "100000000",
+                "reason": "payee_not_allowed"
+              }
+            },
+            {
+              "type": "strike",
+              "attributes": {
+                "passport_id": "1",
+                "owner_did": "did:test:ada",
+                "reason": "payee_not_allowed",
+                "strikes": "1"
+              }
+            }
+          ]
+        },
+        {
+          "execute": {
+            "sender": "stranger",
+            "msg": {
+              "report_equivocation": {
+                "first": {
+                  "passport_id": "1",
+                  "payee": "stranger",
+                  "cumulative_amount": "200000000",
+                  "seq": "2000"
+                },
+                "second": {
+                  "passport_id": "1",
+                  "payee": "stranger",
+                  "cumulative_amount": "199000000",
+                  "seq": "2000"
+                }
+              }
+            }
+          },
+          "expect_events": [
+            {
+              "type": "strike",
+              "attributes": {
+                "passport_id": "1",
+                "owner_did": "did:test:ada",
+                "reason": "equivocation",
+                "strikes": "2"
+              }
+            }
+          ]
+        },
+        {
+          "execute": {
+            "sender": "stranger",
+            "msg": {
+              "settle": {
+                "iou": {
+                  "passport_id": "1",
+                  "payee": "stranger",
+                  "cumulative_amount": "300000000",
+                  "seq": "3000"
+                }
+              }
+            }
+          },
+          "expect_events": [
+            {
+              "type": "refused",
+              "attributes": {
+                "passport_id": "1",
+                "payee": "stranger",
+                "seq": "3000",
+                "cumulative_amount": "300000000",
+                "reason": "payee_not_allowed"
+              }
+            },
+            {
+              "type": "strike",
+              "attributes": {
+                "passport_id": "1",
+                "owner_did": "did:test:ada",
+                "reason": "payee_not_allowed",
+                "strikes": "3"
+              }
+            },
+            {
+              "type": "frozen",
+              "attributes": {
+                "passport_id": "1",
+                "owner_did": "did:test:ada",
+                "strikes": "3"
+              }
+            }
+          ]
+        }
+      ],
+      "expect_final": {
+        "passport": {
+          "status": "frozen",
+          "budget_remaining": "100000000",
+          "bond": "200000000",
+          "spent_today": "0",
+          "strikes": 3
+        },
+        "wallets": {
+          "ada": "0",
+          "summarise": "0",
+          "translate": "0",
+          "stranger": "0",
+          "reporter": "0"
+        },
+        "contract_balance": "300000000"
+      }
+    },
+    {
+      "name": "revoke_and_withdraw",
+      "description": "The owner takes back what is left, only after the grace period.",
+      "initial_wallets": {
+        "ada": "300000000"
+      },
+      "steps": [
+        {
+          "execute": {
+            "sender": "ada",
+            "funds": "300000000",
+            "msg": {
+              "create_passport": {
+                "agent_pubkey": "$agent_pubkey",
+                "budget": "100000000",
+                "bond": "200000000",
+                "per_call_cap": "1000000",
+                "daily_cap": "50000000",
+                "allowed": [
+                  {
+                    "payee": "summarise",
+                    "allowance": "5000000"
+                  },
+                  {
+                    "payee": "translate",
+                    "allowance": "5000000"
+                  }
+                ]
+              }
+            }
+          },
+          "expect_events": []
+        },
+        {
+          "execute": {
+            "sender": "summarise",
+            "msg": {
+              "settle": {
+                "iou": {
+                  "passport_id": "1",
+                  "payee": "summarise",
+                  "cumulative_amount": "2000000",
+                  "seq": "2"
+                }
+              }
+            }
+          },
+          "expect_events": [
+            {
+              "type": "settled",
+              "attributes": {
+                "passport_id": "1",
+                "payee": "summarise",
+                "seq": "2",
+                "cumulative_amount": "2000000",
+                "paid": "2000000",
+                "budget_remaining": "98000000"
+              }
+            }
+          ]
+        },
+        {
+          "execute": {
+            "sender": "ada",
+            "msg": {
+              "withdraw": {
+                "passport_id": "1"
+              }
+            }
+          },
+          "expect_error": true
+        },
+        {
+          "execute": {
+            "sender": "stranger",
+            "msg": {
+              "revoke": {
+                "passport_id": "1"
+              }
+            }
+          },
+          "expect_error": true
+        },
+        {
+          "execute": {
+            "sender": "ada",
+            "msg": {
+              "revoke": {
+                "passport_id": "1"
+              }
+            }
+          },
+          "expect_events": []
+        },
+        {
+          "execute": {
+            "sender": "stranger",
+            "msg": {
+              "withdraw": {
+                "passport_id": "1"
+              }
+            }
+          },
+          "expect_error": true
+        },
+        {
+          "execute": {
+            "sender": "ada",
+            "msg": {
+              "withdraw": {
+                "passport_id": "1"
+              }
+            }
+          },
+          "expect_error": true
+        },
+        {
+          "advance_seconds": 600
+        },
+        {
+          "execute": {
+            "sender": "translate",
+            "msg": {
+              "settle": {
+                "iou": {
+                  "passport_id": "1",
+                  "payee": "translate",
+                  "cumulative_amount": "1000000",
+                  "seq": "1"
+                }
+              }
+            }
+          },
+          "expect_events": [
+            {
+              "type": "settled",
+              "attributes": {
+                "passport_id": "1",
+                "payee": "translate",
+                "seq": "1",
+                "cumulative_amount": "1000000",
+                "paid": "1000000",
+                "budget_remaining": "97000000"
+              }
+            }
+          ]
+        },
+        {
+          "execute": {
+            "sender": "ada",
+            "msg": {
+              "withdraw": {
+                "passport_id": "1"
+              }
+            }
+          },
+          "expect_error": true
+        },
+        {
+          "advance_seconds": 1
+        },
+        {
+          "execute": {
+            "sender": "ada",
+            "msg": {
+              "withdraw": {
+                "passport_id": "1"
+              }
+            }
+          },
+          "expect_events": [
+            {
+              "type": "withdrawn",
+              "attributes": {
+                "passport_id": "1",
+                "owner": "ada",
+                "budget": "97000000",
+                "bond": "200000000"
+              }
+            }
+          ]
+        },
+        {
+          "execute": {
+            "sender": "ada",
+            "msg": {
+              "withdraw": {
+                "passport_id": "1"
+              }
+            }
+          },
+          "expect_error": true
+        },
+        {
+          "execute": {
+            "sender": "summarise",
+            "msg": {
+              "settle": {
+                "iou": {
+                  "passport_id": "1",
+                  "payee": "summarise",
+                  "cumulative_amount": "3000000",
+                  "seq": "3"
+                }
+              }
+            }
+          },
+          "expect_events": [
+            {
+              "type": "refused",
+              "attributes": {
+                "passport_id": "1",
+                "payee": "summarise",
+                "seq": "3",
+                "cumulative_amount": "3000000",
+                "reason": "revoked"
+              }
+            }
+          ]
+        }
+      ],
+      "expect_final": {
+        "passport": {
+          "status": "revoked",
+          "budget_remaining": "0",
+          "bond": "0",
+          "spent_today": "3000000",
+          "strikes": 0
+        },
+        "wallets": {
+          "ada": "297000000",
+          "summarise": "2000000",
+          "translate": "1000000",
+          "stranger": "0",
+          "reporter": "0"
+        },
+        "contract_balance": "0"
       }
     }
   ]

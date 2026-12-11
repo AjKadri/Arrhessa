@@ -245,7 +245,7 @@
                 "iou"
               ],
               "additionalProperties": false,
-              "description": "Anyone may submit; funds go to the payee. A violation does not error: the message succeeds with a `refused` event."
+              "description": "Anyone may submit; funds go to the payee. A violation does not error. PENDING Lane A sign-off: unlisted payee: `refused` and `strike`, nothing paid. Over the per-call cap: pays up to (seq - settled_seq) * per_call_cap and refuses the rest, with a `strike`. Over the daily cap or the budget: nothing from the budget, `strike`, and that amount is slashed from the bond. Each closes the IOU."
             }
           },
           "required": [
@@ -276,6 +276,28 @@
           },
           "required": [
             "report_equivocation"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "withdraw": {
+              "type": "object",
+              "properties": {
+                "passport_id": {
+                  "$ref": "#/$defs/Uint64"
+                }
+              },
+              "required": [
+                "passport_id"
+              ],
+              "additionalProperties": false,
+              "description": "PENDING Lane A sign-off. Owner only, once more than 10 minutes have passed since revoke (and since a freeze, if any). Returns the remaining budget and bond."
+            }
+          },
+          "required": [
+            "withdraw"
           ],
           "additionalProperties": false
         }
@@ -611,6 +633,31 @@
           ],
           "additionalProperties": false,
           "description": "A passport was frozen because of strikes. Emitted by the contract as `wasm-frozen`."
+        },
+        "withdrawn": {
+          "type": "object",
+          "properties": {
+            "passport_id": {
+              "type": "string"
+            },
+            "owner": {
+              "type": "string"
+            },
+            "budget": {
+              "type": "string"
+            },
+            "bond": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "passport_id",
+            "owner",
+            "budget",
+            "bond"
+          ],
+          "additionalProperties": false,
+          "description": "Budget and bond returned to the owner. Emitted by the contract as `wasm-withdrawn`."
         }
       },
       "required": [],

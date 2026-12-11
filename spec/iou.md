@@ -84,6 +84,8 @@ Request header `X-IOU`: standard base64 (with padding) of this UTF-8 JSON:
 
 ```json
 {
+  "chain_id": "mechain_400-1",
+  "contract": "<contract address>",
   "passport_id": "1",
   "payee": "<payee address>",
   "cumulative_amount": "7000000",
@@ -93,12 +95,14 @@ Request header `X-IOU`: standard base64 (with padding) of this UTF-8 JSON:
 }
 ```
 
-All six fields are required strings. Integers are decimal digits with no sign and no leading zeros (zero is `"0"`).
+All eight fields are required strings. `chain_id` and `contract` are the ones the IOU was signed for, so a server can answer `wrong_chain`. Integers are decimal digits with no sign and no leading zeros (zero is `"0"`).
 
 ### Result
 
 - Accepted: the response carries `X-IOU-Accepted: <seq>`.
-- Rejected: `402` again, with the challenge body plus a `reason`: `bad_signature`, `stale_seq`, `over_allowance`, `passport_frozen`, `revoked`, `wrong_payee`, `wrong_chain`, `unknown_key` or `over_cap`.
+- Not charged: the payment was valid but the call was not served (the handler answered 4xx or 5xx). The response carries `X-IOU-Released: <seq>` and the server must not settle that IOU.
+- Chain unreachable: `503`. A server never serves without checking the passport.
+- Rejected: `402` again, with the challenge body plus a `reason`: `bad_signature`, `stale_seq`, `over_allowance`, `passport_frozen`, `revoked`, `wrong_payee`, `wrong_chain`, `unknown_key`, `over_cap` or `underpaid`.
 
 | reason | meaning |
 |---|---|
@@ -111,5 +115,4 @@ All six fields are required strings. Integers are decimal digits with no sign an
 | `wrong_chain` | the IOU was made for another chain or contract |
 | `unknown_key` | `pubkey` is not the passport's registered agent key |
 | `over_cap` | the amount breaks the per-call or daily cap |
-
-> **Open:** the `X-IOU` header carries no `chain_id` or `contract`, so a server cannot tell `wrong_chain` apart from `bad_signature`. Either the header gains those fields or `wrong_chain` is dropped.
+| `underpaid` | `cumulative_amount` rose by less than the price |

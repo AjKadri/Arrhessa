@@ -197,6 +197,19 @@ importers:
         specifier: ^2.5.0
         version: 2.5.0
 
+  packages/middleware:
+    dependencies:
+      '@arrhessa/core':
+        specifier: workspace:*
+        version: link:../core
+    devDependencies:
+      '@arrhessa/mock':
+        specifier: workspace:*
+        version: link:../mock
+      '@noble/curves':
+        specifier: 2.5.0
+        version: 2.5.0
+
   packages/mock:
     dependencies:
       '@arrhessa/core':

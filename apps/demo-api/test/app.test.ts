@@ -64,7 +64,7 @@ describe("claudeLlm", () => {
             id: "msg_1",
             type: "message",
             role: "assistant",
-            model: "claude-opus-5-5",
+            model: "claude-haiku-5-5",
             content: [{ type: "text", text: "short" }],
             stop_reason,
             usage: { input_tokens: 10, output_tokens: 2 },
@@ -76,12 +76,11 @@ describe("claudeLlm", () => {
   it("sends the request and prices the answer", async () => {
     const sent: Request[] = [];
     const result = await llm("end_turn", sent).complete("be brief", "long text");
-    expect(result).toEqual({ text: "short", costMicroUsd: 100 });
+    expect(result).toEqual({ text: "short", costMicroUsd: 4 });
     expect(await sent[0]!.json()).toMatchObject({
-      model: "claude-opus-5-5",
+      model: "claude-haiku-5-5",
       max_tokens: 4000,
       output_config: { effort: "low" },
-      fallbacks: "default",
     });
   });
 

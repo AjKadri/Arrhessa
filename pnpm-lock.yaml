@@ -213,6 +213,15 @@ importers:
         specifier: ^5.0.6
         version: 5.0.6
 
+  apps/mock-server:
+    dependencies:
+      '@arrhessa/core':
+        specifier: workspace:*
+        version: link:../../packages/core
+      '@arrhessa/mock':
+        specifier: workspace:*
+        version: link:../../packages/mock
+
   packages/core:
     dependencies:
       '@noble/curves':
@@ -221,6 +230,9 @@ importers:
       '@noble/hashes':
         specifier: ^2.5.0
         version: 2.5.0
+      '@scure/base':
+        specifier: ^2.5.1
+        version: 2.5.1
 
   packages/middleware:
     dependencies:
@@ -481,6 +493,9 @@ packages:
 
   '@rolldown/pluginutils@1.1.2':
     resolution: {integrity: sha512-9r1cDtD0TxNBF9lVoW3Xj29xy+K+6581w4SN++wpqCDp+PG7i6hL1iU6H3pxy0ULkApALahn4s8uvN/AsKAIWA==}
+
+  '@scure/base@2.5.1':
+    resolution: {integrity: sha512-pi38Cjk4fPUzffos11L3gf7w5WQMcY1PUG96T7FNb7OOdUxpvJaKg/SCSU/O8xaDqoJdcfDj1w3bz75wYW6fqQ==}
 
   '@stablelib/base64@1.0.1':
     resolution: {integrity: sha512-1bnPQqSxSuc3Ii6MhBysoWCg58j97aUjuCSZrGSmDxNqtytIi0k8utUenAwTZN4V5mXXYGsVUI9zeBqy+jBOSQ==}
@@ -1546,6 +1561,8 @@ snapshots:
     optional: true
 
   '@rolldown/pluginutils@1.1.2': {}
+
+  '@scure/base@2.5.1': {}
 
   '@stablelib/base64@1.0.1': {}
 

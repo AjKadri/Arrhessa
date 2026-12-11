@@ -27,3 +27,6 @@ HANDOFF.md
 .DS_Store
 .vscode/
 .idea/
+
+# Local state of services
+.data/

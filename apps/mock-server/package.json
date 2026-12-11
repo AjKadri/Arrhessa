@@ -1,0 +1,14 @@
+{
+  "name": "@arrhessa/mock-server",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": "./src/server.ts",
+  "scripts": {
+    "start": "node src/main.ts"
+  },
+  "dependencies": {
+    "@arrhessa/core": "workspace:*",
+    "@arrhessa/mock": "workspace:*"
+  }
+}

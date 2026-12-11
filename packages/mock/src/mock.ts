@@ -24,6 +24,8 @@ export interface MockOptions {
   contract: string;
   /** Block time in seconds. */
   startTime?: number;
+  /** Real block time, for a long-running server. Without it time moves only by advance(). */
+  clock?: () => number;
 }
 
 interface Settled {
@@ -93,11 +95,12 @@ export class MockContract {
   // ---- test controls: the chain around the contract ----
 
   now(): number {
-    return this.time;
+    return this.options.clock?.() ?? this.time;
   }
 
   advance(seconds: number): void {
-    if (!Number.isInteger(seconds) || seconds < 0) throw new Error("time only moves forward");
+    if (this.options.clock || !Number.isInteger(seconds) || seconds < 0)
+      throw new Error("time only moves forward");
     this.time += seconds;
   }
 
@@ -127,6 +130,40 @@ export class MockContract {
     };
   }
 
+  // ---- persistence ----
+
+  /** The whole state as text. */
+  snapshot(): string {
+    const { identities, balances, passports, strikes, frozenAt, held } = this;
+    return JSON.stringify(
+      { identities, balances, passports, strikes, frozenAt, held },
+      (_key, value: unknown) => {
+        if (typeof value === "bigint") return { $big: value.toString() };
+        if (value instanceof Map) return { $map: [...value] };
+        if (value instanceof Set) return { $set: [...value] };
+        return value;
+      },
+    );
+  }
+
+  /** Loads a snapshot() into this contract. */
+  restore(snapshot: string): void {
+    const saved = JSON.parse(snapshot, (_key, value) => {
+      if (value?.$big !== undefined) return BigInt(value.$big);
+      if (value?.$map) return new Map(value.$map);
+      if (value?.$set) return new Set(value.$set);
+      return value;
+    }) as Record<"identities" | "balances" | "passports" | "strikes" | "frozenAt", never> & {
+      held: bigint;
+    };
+    for (const name of ["identities", "balances", "passports", "strikes", "frozenAt"] as const) {
+      const target = this[name] as Map<string, unknown>;
+      target.clear();
+      for (const [key, value] of saved[name] as Map<string, unknown>) target.set(key, value);
+    }
+    this.held = saved.held;
+  }
+
   // ---- queries ----
 
   private get(passportId: string): State {
@@ -145,7 +182,7 @@ export class MockContract {
   }
 
   private spentToday(p: State): bigint {
-    return p.day === rules.dayOf(this.time) ? p.spent : 0n;
+    return p.day === rules.dayOf(this.now()) ? p.spent : 0n;
   }
 
   private view(p: State): Passport {
@@ -211,7 +248,7 @@ export class MockContract {
     } else if ("revoke" in msg) {
       const p = this.owned(sender, msg.revoke.passport_id);
       // A second revoke must not restart the grace period.
-      p.revokedAt ??= this.time;
+      p.revokedAt ??= this.now();
     } else if ("withdraw" in msg) return this.withdraw(sender, msg.withdraw.passport_id);
     else if ("settle" in msg) return this.settle(msg.settle.iou);
     else if ("report_equivocation" in msg) {
@@ -250,7 +287,7 @@ export class MockContract {
       bond,
       perCallCap: uint("per_call_cap", m.per_call_cap),
       dailyCap: uint("daily_cap", m.daily_cap),
-      day: rules.dayOf(this.time),
+      day: rules.dayOf(this.now()),
       spent: 0n,
       allowed: allowanceMap(m.allowed),
       settled: new Map(),
@@ -303,7 +340,7 @@ export class MockContract {
     const outcome = rules.decideSettle({
       revokedAt: p.revokedAt,
       frozenAt: this.frozenAt.get(p.ownerDid),
-      now: this.time,
+      now: this.now(),
       payeeAllowed: p.allowed.has(iou.payee),
       deltaAmount: delta,
       deltaSeq: iou.seq - last.seq,
@@ -320,7 +357,7 @@ export class MockContract {
     const events: ContractEvent[] = [];
     if (refusal === undefined || pay > 0n) {
       p.budget -= pay;
-      p.day = rules.dayOf(this.time);
+      p.day = rules.dayOf(this.now());
       p.spent = spentToday + pay;
       this.pay(iou.payee, pay);
       events.push({
@@ -352,7 +389,7 @@ export class MockContract {
 
   private withdraw(sender: string, passportId: string): ContractEvent[] {
     const p = this.owned(sender, passportId);
-    if (!rules.canWithdraw(p.revokedAt, this.frozenAt.get(p.ownerDid), this.time)) {
+    if (!rules.canWithdraw(p.revokedAt, this.frozenAt.get(p.ownerDid), this.now())) {
       throw new Error("withdraw needs a revoke and the end of the grace period");
     }
     const { budget, bond } = p;
@@ -415,7 +452,7 @@ export class MockContract {
     const count = this.didStrikes(p.ownerDid) + 1;
     this.strikes.set(p.ownerDid, count);
     if (rules.isFrozenDid(count) && !this.frozenAt.has(p.ownerDid)) {
-      this.frozenAt.set(p.ownerDid, this.time);
+      this.frozenAt.set(p.ownerDid, this.now());
     }
     return {
       type: "strike",

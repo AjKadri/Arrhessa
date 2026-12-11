@@ -34,6 +34,7 @@ Built for HARBOR (MetaEarth Hackathon 2026). Submission deadline: **Dec 21, 15:5
 ## ME Network facts (verified Nov 29, testnet `mechain_400-1`)
 
 - RPC `https://beta-hub-26657.explorer-testnet.me` · REST `https://beta-hub-1317.explorer-testnet.me` (CORS allowed) · Explorer `www.explorer-testnet.me`
+- `BECH32_PREFIX=me`
 - **MEC has 8 decimals** (the docs say 6; they are wrong). Read the denom and the bech32 prefix from the chain; don't guess them.
 - The ME JS SDK was removed from npm. Use CosmJS against RPC/REST directly.
 - ME ID lookup over REST: `/metaearth/did/did?address=<addr>`.

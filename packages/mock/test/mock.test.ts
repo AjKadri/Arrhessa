@@ -115,6 +115,21 @@ describe("strikes follow the DID", () => {
   });
 });
 
+describe("after a freeze", () => {
+  it("pays nothing from the bond for a settle or an equivocation report", async () => {
+    await settle(1, 1, "nobody");
+    await settle(2, 2, "nobody");
+    await settle(3, 3, "nobody");
+    expect(await settle(100, 5000)).toEqual(["refused", "strike"]);
+    const { events } = await run(
+      { report_equivocation: { first: iou("api", 200, 9000), second: iou("api", 200, 8000) } },
+      "thief",
+    );
+    expect(events.map((e) => e.type)).toEqual(["strike"]);
+    expect((await mock.as("ada").passport("1")).bond).toBe("100");
+  });
+});
+
 describe("allowance", () => {
   it("is per payee and not held back from the budget", async () => {
     const view = await mock.as("api").verify("1", "api");

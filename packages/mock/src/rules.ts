@@ -45,6 +45,10 @@ const min = (a: bigint, b: bigint) => (a < b ? a : b);
 export const slashAmount = (unpaid: bigint, bond: bigint, allowance: bigint): bigint =>
   min(min(unpaid, allowance), bond);
 
+// PENDING Lane A sign-off: once frozen the bond pays nothing more, not even in the grace period,
+// so a stolen key cannot keep draining it. The settlement that causes the freeze still slashes.
+export const bondPayable = (frozenAt: number | undefined): boolean => frozenAt === undefined;
+
 /** The most the calls between two seqs may add up to. */
 export const capped = (delta: bigint, deltaSeq: bigint, perCallCap: bigint): bigint =>
   min(delta, deltaSeq > 0n ? deltaSeq * perCallCap : 0n);
@@ -97,10 +101,11 @@ export function decideSettle(c: SettleContext): SettleOutcome {
   // Over the per-call cap, only (seq difference × cap) is owed.
   const owed = capped(c.deltaAmount, c.deltaSeq, c.perCallCap);
   // What the vault cannot or may not pay comes out of the bond.
+  const slash = bondPayable(c.frozenAt) ? owed : 0n;
   if (c.spentToday + owed > c.dailyCap) {
-    return { ...struck, slash: owed, refusal: "over_daily_cap" };
+    return { ...struck, slash, refusal: "over_daily_cap" };
   }
-  if (owed > c.budget) return { ...struck, slash: owed, refusal: "insufficient_budget" };
+  if (owed > c.budget) return { ...struck, slash, refusal: "insufficient_budget" };
   if (owed < c.deltaAmount) return { ...struck, pay: owed, refusal: "over_per_call_cap" };
   return { pay: owed, slash: 0n, strike: false, close: true };
 }

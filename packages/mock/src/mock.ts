@@ -431,9 +431,15 @@ export class MockContract {
     const unpaid = highest > last.cumulative ? highest - last.cumulative : 0n;
     const owed = listed ? rules.capped(unpaid, first.seq - last.seq, p.perCallCap) : 0n;
     const bondBefore = p.bond;
-    const slash = rules.slashAmount(owed, bondBefore, p.allowed.get(first.payee) ?? 0n);
+    // Read before this report's own strike, so the report that causes a freeze still pays.
+    const payable = rules.bondPayable(this.frozenAt.get(p.ownerDid));
+    const slash = payable
+      ? rules.slashAmount(owed, bondBefore, p.allowed.get(first.payee) ?? 0n)
+      : 0n;
     const reward =
-      listed && !p.rewardPaid ? rules.reporterReward(bondBefore, bondBefore - slash) : 0n;
+      payable && listed && !p.rewardPaid
+        ? rules.reporterReward(bondBefore, bondBefore - slash)
+        : 0n;
     if (reward > 0n) p.rewardPaid = true;
 
     p.reported.add(key);

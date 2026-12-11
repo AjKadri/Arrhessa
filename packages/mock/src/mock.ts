@@ -338,7 +338,7 @@ export class MockContract {
     }
     if (refusal !== undefined && outcome.strike) {
       events.push(this.strike(p, refusal));
-      events.push(...this.slash(p, iou.payee, rules.slashAmount(outcome.slash, p.bond)));
+      events.push(...this.slash(p, iou.payee, rules.slashAmount(outcome.slash, p.bond, p.allowed.get(iou.payee) ?? 0n)));
       events.push(...this.frozenEvents(p));
     }
     return events;
@@ -388,7 +388,7 @@ export class MockContract {
     const unpaid = highest > last.cumulative ? highest - last.cumulative : 0n;
     const owed = listed ? rules.capped(unpaid, first.seq - last.seq, p.perCallCap) : 0n;
     const bondBefore = p.bond;
-    const slash = rules.slashAmount(owed, bondBefore);
+    const slash = rules.slashAmount(owed, bondBefore, p.allowed.get(first.payee) ?? 0n);
     const reward =
       listed && !p.rewardPaid ? rules.reporterReward(bondBefore, bondBefore - slash) : 0n;
     if (reward > 0n) p.rewardPaid = true;

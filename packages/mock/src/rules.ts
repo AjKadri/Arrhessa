@@ -38,9 +38,12 @@ export const REPORTER_REWARD_PERCENT = 10n;
 
 const min = (a: bigint, b: bigint) => (a < b ? a : b);
 
-// PENDING Lane A sign-off: a slash never exceeds the bond left. The caller closes the IOU, so
-// it cannot be slashed twice and any shortfall is written off.
-export const slashAmount = (unpaid: bigint, bond: bigint): bigint => min(unpaid, bond);
+// PENDING Lane A sign-off: one settlement takes at most the payee's allowance from the bond,
+// and never more than the bond left. The caller closes the IOU, so it cannot be slashed twice
+// and any shortfall is written off. Without the allowance limit, a stolen key could jump seq
+// and hand the whole bond to a listed payee in one IOU.
+export const slashAmount = (unpaid: bigint, bond: bigint, allowance: bigint): bigint =>
+  min(min(unpaid, allowance), bond);
 
 /** The most the calls between two seqs may add up to. */
 export const capped = (delta: bigint, deltaSeq: bigint, perCallCap: bigint): bigint =>

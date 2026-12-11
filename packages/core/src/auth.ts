@@ -67,3 +67,14 @@ export function verifyRequest(
     return false;
   }
 }
+
+/** A well-formed, lower-case account address with this prefix. */
+export function isAddress(text: string, prefix = "me"): boolean {
+  if (text !== text.toLowerCase()) return false;
+  try {
+    const decoded = bech32.decode(text as `${string}1${string}`);
+    return decoded.prefix === prefix && bech32.fromWords(decoded.words).length === 20;
+  } catch {
+    return false;
+  }
+}

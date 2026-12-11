@@ -160,7 +160,8 @@ function Onboarding({ wallet }: { wallet: Wallet }) {
             <button onClick={faucet}>Copy address and open the faucet</button>
             <p>
               {copied && "Address copied. "}Choose the <strong>Testnet ME ID</strong> tab. The
-              faucet emails you a code: check your spam folder.
+              faucet may ask for a bot check. Your ME ID can take a few minutes to appear; keep this
+              tab open and it ticks by itself.
             </p>
           </>
         )}

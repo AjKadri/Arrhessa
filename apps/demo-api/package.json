@@ -5,7 +5,8 @@
   "type": "module",
   "exports": "./src/index.ts",
   "scripts": {
-    "check:b3": "cd ../.. && vitest run apps/demo-api/test/b3.test.ts --reporter=verbose"
+    "check:b3": "cd ../.. && vitest run apps/demo-api/test/b3.test.ts --reporter=verbose",
+    "start": "node src/main.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.19.0",

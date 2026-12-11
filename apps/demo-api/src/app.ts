@@ -43,6 +43,16 @@ export function createDemoApi(options: DemoApiOptions) {
     res.json({ result: result.text });
   }
 
+  // What a passport owner needs to put this API on the allowed list.
+  app.get("/apis", (_req, res) => {
+    res.set("access-control-allow-origin", "*").json({
+      apis: [
+        { name: "Summarise", path: "/summarise", payee: payees.summarise, price: PRICE.toString() },
+        { name: "Translate", path: "/translate", payee: payees.translate, price: PRICE.toString() },
+      ],
+    });
+  });
+
   const paid = (path: string, payee: string, handler: (req: Request, res: Response) => unknown) => {
     const paywall = arrhessa({ ...options, price: PRICE, payee });
     app.post(path, paywall, express.json({ limit: "32kb" }), handler);

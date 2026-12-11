@@ -16,26 +16,6 @@ export interface MockServerOptions {
   clock?: () => number;
 }
 
-/** Reads ME ID from the chain's REST API. Only an active ID counts. */
-export function restIdentity(rest: string) {
-  return async (address: string): Promise<Identity | null> => {
-    const response = await fetch(`${rest}/metaearth/did/did?address=${address}`, {
-      signal: AbortSignal.timeout(10_000),
-    });
-    const body = (await response.json()) as {
-      info?: { did: string; status: string; kycLevel: string };
-      message?: string;
-    };
-    if (response.ok && body.info) {
-      return body.info.status === "DID_STATUS_ACTIVE"
-        ? { did: body.info.did, kycLevel: body.info.kycLevel }
-        : null;
-    }
-    if (body.message?.includes("DID not found")) return null;
-    throw new Error(`ME ID lookup failed (${response.status})`);
-  };
-}
-
 class HttpError extends Error {
   readonly status: number;
   constructor(status: number, message: string) {

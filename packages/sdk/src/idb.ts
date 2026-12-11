@@ -1,6 +1,6 @@
-import { EMPTY, type PayeeState, type PayeeStore } from "./store.ts";
+import type { PassportState, PayeeStore } from "./store.ts";
 
-const TABLE = "payees";
+const TABLE = "passports";
 
 /** Browser store. One transaction per update, so tabs sharing it never get the same seq. */
 export function indexedDbStore(name = "arrhessa"): PayeeStore {
@@ -19,14 +19,21 @@ export function indexedDbStore(name = "arrhessa"): PayeeStore {
       return new Promise((resolve, reject) => {
         const tx = db.transaction(TABLE, "readwrite", { durability: "strict" });
         const table = tx.objectStore(TABLE);
-        let next: PayeeState;
+        let next: PassportState;
+        let refused: unknown;
         const read = table.get(key);
         read.onsuccess = () => {
-          next = change((read.result as PayeeState | undefined) ?? EMPTY);
-          table.put(next, key);
+          try {
+            next = change((read.result as PassportState | undefined) ?? {});
+            table.put(next, key);
+          } catch (error) {
+            refused = error;
+            tx.abort();
+          }
         };
         tx.oncomplete = () => resolve(next);
-        tx.onerror = tx.onabort = () => reject(tx.error ?? new Error("store update failed"));
+        tx.onerror = tx.onabort = () =>
+          reject(refused ?? tx.error ?? new Error("store update failed"));
       });
     },
   };

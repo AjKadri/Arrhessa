@@ -14,6 +14,12 @@ export const passport = {
   contract: "me1testcontract",
   perCallCap: 1_000_000n,
   payees: ["summarise", "translate"],
+  limits: async () => ({
+    budgetRemaining: 100_000_000n,
+    dailyCap: 100_000_000n,
+    spentToday: 0n,
+    settled: {},
+  }),
 };
 export const PRICE = 1_000_000n;
 

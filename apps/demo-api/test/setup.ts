@@ -3,7 +3,7 @@ import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createSettler, fileLedger } from "@arrhessa/middleware";
-import { arrhessaFetch, memoryStore } from "@arrhessa/sdk";
+import { agentPassport, arrhessaFetch, memoryStore } from "@arrhessa/sdk";
 import { agentKey, chain, chainId, contract } from "../../../packages/middleware/test/helpers.ts";
 import { createDemoApi, spendGuard, type Llm } from "../src/index.ts";
 
@@ -41,15 +41,8 @@ export async function setup(llm: Llm = stubLlm, capMicroUsd = 10_000_000) {
   await new Promise((done) => server.once("listening", done));
   const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
 
-  const view = await client.passport("1");
   const options = {
-    passport: {
-      id: 1n,
-      chainId,
-      contract,
-      perCallCap: BigInt(view.per_call_cap),
-      payees: view.allowed.map((a) => a.payee),
-    },
+    passport: await agentPassport(client, "1", { chainId, contract }),
     agentKey,
     store: memoryStore(),
   };

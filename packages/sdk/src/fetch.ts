@@ -1,4 +1,4 @@
-import { encodeIouHeader, sign } from "@arrhessa/core";
+import { encodeIouHeader, sign, type ContractClient } from "@arrhessa/core";
 import type { PayeeStore } from "./store.ts";
 
 /**
@@ -12,6 +12,49 @@ export interface AgentPassport {
   perCallCap: bigint;
   /** Payees on the allowed list. */
   payees: readonly string[];
+  /** What the contract says is left to spend, read fresh for every payment. */
+  limits(): Promise<SpendLimits>;
+}
+
+export interface SpendLimits {
+  budgetRemaining: bigint;
+  dailyCap: bigint;
+  spentToday: bigint;
+  /** Settled cumulative amount by payee. */
+  settled: Readonly<Record<string, bigint>>;
+}
+
+/** The agent's view of a passport, read from the contract. */
+export async function agentPassport(
+  client: ContractClient,
+  passportId: string,
+  chain: { chainId: string; contract: string },
+): Promise<AgentPassport> {
+  const view = await client.passport(passportId);
+  const payees = view.allowed.map((a) => a.payee);
+  return {
+    ...chain,
+    id: BigInt(passportId),
+    perCallCap: BigInt(view.per_call_cap),
+    payees,
+    async limits() {
+      // Settled amounts first: a settlement landing between the reads then only makes the
+      // answer more cautious.
+      const settled = await Promise.all(
+        payees.map(async (payee) => {
+          const { settled_cumulative } = await client.verify(passportId, payee);
+          return [payee, BigInt(settled_cumulative)] as const;
+        }),
+      );
+      const now = await client.passport(passportId);
+      return {
+        budgetRemaining: BigInt(now.budget_remaining),
+        dailyCap: BigInt(now.daily_cap),
+        spentToday: BigInt(now.spent_today),
+        settled: Object.fromEntries(settled),
+      };
+    },
+  };
 }
 
 export interface ArrhessaOptions {
@@ -88,14 +131,30 @@ export async function arrhessaFetch(
   const challenge = await body(first);
   if (challenge.scheme !== "arrhessa-iou-v1") return first;
   const { price, payee } = accept(challenge, passport);
-  const key = JSON.stringify([passport.chainId, passport.contract, String(passport.id), payee]);
+  const key = JSON.stringify([passport.chainId, passport.contract, String(passport.id)]);
 
-  return inTurn(store, key, async () => {
-    // Recorded before signing: after a crash this seq counts as used.
-    const mine = await store.update(key, (s) => ({
-      seq: s.seq + 1n,
-      cumulative: s.cumulative + price,
-    }));
+  return inTurn(store, `${key} ${payee}`, async () => {
+    const limits = await passport.limits();
+    // Recorded before signing: after a crash this seq counts as used. The check and the
+    // record are one atomic update, so calls to different payees cannot both take the last
+    // of the budget.
+    const state = await store.update(key, (current) => {
+      // Signed and not yet settled, to every payee, including this call.
+      let unsettled = price;
+      for (const [other, s] of Object.entries(current)) {
+        const owed = s.cumulative - (limits.settled[other] ?? 0n);
+        if (owed > 0n) unsettled += owed;
+      }
+      if (unsettled > limits.budgetRemaining) {
+        throw new ChallengeRefused("this call would spend past what is left in the vault");
+      }
+      if (limits.spentToday + unsettled > limits.dailyCap) {
+        throw new ChallengeRefused("this call would spend past what is left of the daily cap");
+      }
+      const last = current[payee] ?? { seq: 0n, cumulative: 0n };
+      return { ...current, [payee]: { seq: last.seq + 1n, cumulative: last.cumulative + price } };
+    });
+    const mine = state[payee]!;
     const fields = {
       chainId: passport.chainId,
       contract: passport.contract,
@@ -124,8 +183,10 @@ export async function arrhessaFetch(
     // or any other status we cannot know, so the price stays counted.
     const released = paid.headers.get("x-iou-released") === mine.seq.toString();
     if (released || (paid.status === 402 && typeof (await body(paid)).reason === "string")) {
-      await store.update(key, (s) =>
-        s.seq === mine.seq ? { seq: s.seq, cumulative: s.cumulative - price } : s,
+      await store.update(key, (current) =>
+        current[payee]?.seq === mine.seq
+          ? { ...current, [payee]: { seq: mine.seq, cumulative: mine.cumulative - price } }
+          : current,
       );
     }
     return paid;

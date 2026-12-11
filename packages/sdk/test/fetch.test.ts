@@ -103,6 +103,69 @@ describe("arrhessaFetch", () => {
   });
 });
 
+describe("total unsettled spend", () => {
+  const limited = (over: object, settled: Record<string, bigint> = {}) => ({
+    ...passport,
+    limits: async () => ({
+      budgetRemaining: 3n * PRICE,
+      dailyCap: 100n * PRICE,
+      spentToday: 0n,
+      ...over,
+      settled,
+    }),
+  });
+
+  it.each<[string, object]>([
+    ["vault", {}],
+    ["daily cap", { budgetRemaining: 100n * PRICE, dailyCap: 4n * PRICE, spentToday: PRICE }],
+  ])("counts both payees against the %s", async (name, over) => {
+    const options = { passport: limited(over), agentKey, store: memoryStore() };
+    const send = (payee: string) => arrhessaFetch(`${server.url}/${payee}`, {}, options);
+    const results = await Promise.allSettled(
+      ["summarise", "translate", "summarise", "translate", "summarise"].map(send),
+    );
+    expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(3);
+    for (const r of results) {
+      if (r.status === "rejected") expect(r.reason).toBeInstanceOf(ChallengeRefused);
+    }
+    expect(server.received).toHaveLength(3);
+    await expect(send("translate")).rejects.toThrow(name);
+  });
+
+  it("frees room once the contract shows a settlement", async () => {
+    const store = memoryStore();
+    const run = (settled: Record<string, bigint>, budgetRemaining: bigint) =>
+      arrhessaFetch(
+        `${server.url}/translate`,
+        {},
+        { passport: limited({ budgetRemaining }, settled), agentKey, store },
+      );
+    await run({}, 2n * PRICE);
+    await run({}, 2n * PRICE);
+    await expect(run({}, 2n * PRICE)).rejects.toThrow(ChallengeRefused);
+    expect((await run({ translate: 2n * PRICE }, PRICE)).status).toBe(200);
+    expect(seqs()).toEqual([1n, 2n, 3n]);
+  });
+
+  it("holds across IndexedDB tabs, and a refusal stores nothing", async () => {
+    const name = `limit-${Math.random()}`;
+    const one = (payee: string) =>
+      arrhessaFetch(
+        `${server.url}/${payee}`,
+        {},
+        {
+          passport: limited({ budgetRemaining: PRICE }),
+          agentKey,
+          store: indexedDbStore(name),
+        },
+      );
+    const results = await Promise.allSettled([one("summarise"), one("translate")]);
+    expect(results.map((r) => r.status).sort()).toEqual(["fulfilled", "rejected"]);
+    await expect(one("summarise")).rejects.toThrow(ChallengeRefused);
+    expect(server.received).toHaveLength(1);
+  });
+});
+
 describe("stores", () => {
   it("never reuses a seq when the agent process is killed mid-call", async () => {
     const file = join(folder, "state.json");
@@ -151,10 +214,12 @@ describe("stores", () => {
     const tabs = [indexedDbStore(name), indexedDbStore(name)];
     const states = await Promise.all(
       Array.from({ length: 10 }, (_, i) =>
-        tabs[i % 2]!.update("k", (s) => ({ seq: s.seq + 1n, cumulative: s.cumulative })),
+        tabs[i % 2]!.update("k", (s) => ({
+          p: { seq: (s.p?.seq ?? 0n) + 1n, cumulative: 0n },
+        })),
       ),
     );
-    expect(states.map((s) => s.seq).sort((a, b) => Number(a - b))).toEqual(range(10));
+    expect(states.map((s) => s.p!.seq).sort((a, b) => Number(a - b))).toEqual(range(10));
     await call(indexedDbStore(name));
     expect(server.accepted.get("summarise")).toMatchObject({ seq: 2n });
   });

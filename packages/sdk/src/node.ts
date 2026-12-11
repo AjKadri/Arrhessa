@@ -1,8 +1,8 @@
 import { open, readFile, rename } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
-import { EMPTY, type PayeeStore } from "./store.ts";
+import type { PassportState, PayeeStore } from "./store.ts";
 
-type Saved = Record<string, { seq: string; cumulative: string }>;
+type Saved = Record<string, Record<string, { seq: string; cumulative: string }>>;
 
 // Shared by every store on the same file, so their writes never interleave.
 const queues = new Map<string, Promise<unknown>>();
@@ -42,11 +42,19 @@ export function fileStore(file: string): PayeeStore {
     update(key, change) {
       const run = async () => {
         const saved = await load(path);
-        const entry = saved[key];
-        const next = change(
-          entry ? { seq: BigInt(entry.seq), cumulative: BigInt(entry.cumulative) } : EMPTY,
+        const current: PassportState = Object.fromEntries(
+          Object.entries(saved[key] ?? {}).map(([payee, s]) => [
+            payee,
+            { seq: BigInt(s.seq), cumulative: BigInt(s.cumulative) },
+          ]),
         );
-        saved[key] = { seq: next.seq.toString(), cumulative: next.cumulative.toString() };
+        const next = change(current);
+        saved[key] = Object.fromEntries(
+          Object.entries(next).map(([payee, s]) => [
+            payee,
+            { seq: s.seq.toString(), cumulative: s.cumulative.toString() },
+          ]),
+        );
         await save(path, saved);
         return next;
       };

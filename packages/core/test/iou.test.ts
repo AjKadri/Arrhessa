@@ -111,8 +111,16 @@ describe("sign and verify", () => {
 });
 
 describe("X-IOU header", () => {
-  const { passportId, payee, seq } = fields;
-  const header = { passportId, payee, seq, cumulativeAmount: U128_MAX, ...sign(fields, key) };
+  const { chainId, contract, passportId, payee, seq } = fields;
+  const header = {
+    chainId,
+    contract,
+    passportId,
+    payee,
+    seq,
+    cumulativeAmount: U128_MAX,
+    ...sign(fields, key),
+  };
   const encode = (value: unknown) => Buffer.from(JSON.stringify(value)).toString("base64");
   const json = JSON.parse(
     Buffer.from(encodeIouHeader(header), "base64").toString("utf8"),

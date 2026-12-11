@@ -67,11 +67,38 @@ describe("daily cap", () => {
 
 describe("slashing", () => {
   it("stops at the bond left and never slashes the same IOU twice", async () => {
-    expect(await settle(1, 130)).toEqual(["refused", "strike", "slashed"]);
+    await run({ set_caps: { passport_id: "1", per_call_cap: "100", daily_cap: "50" } });
+    await run({ deposit: { passport_id: "1", target: "budget" } }, "ada", 1n);
+    expect(await settle(2, 130)).toEqual(["refused", "strike", "slashed"]);
     expect(mock.balanceOf("api")).toBe(100n);
     expect((await mock.as("ada").passport("1")).bond).toBe("0");
-    expect(await settle(1, 130)).toEqual([]);
-    expect(await settle(2, 330)).toEqual(["refused", "strike"]);
+    expect(await settle(2, 130)).toEqual([]);
+    expect(await settle(3, 230)).toEqual(["refused", "strike"]);
+  });
+
+  it("applies the daily cap to what is left after the per-call cap", async () => {
+    expect(await settle(1, 400)).toEqual(["settled", "refused", "strike"]);
+    expect(await settle(2, 900)).toEqual(["refused", "strike", "slashed"]);
+  });
+
+  it("pays the equivocation reward once and nothing for an unlisted payee", async () => {
+    const report = async (payee: string, seq: number) =>
+      (
+        await run(
+          {
+            report_equivocation: {
+              first: iou(payee, seq, 90000),
+              second: iou(payee, seq, 80000),
+            },
+          },
+          "thief",
+        )
+      ).events.map((e) => e.type);
+    await run({ set_caps: { passport_id: "1", per_call_cap: "5", daily_cap: "150" } });
+    expect(await report("thief", 1)).toEqual(["strike"]);
+    expect(await report("api", 1)).toEqual(["strike", "slashed", "slashed"]);
+    expect(await report("api", 2)).toEqual(["strike", "slashed", "frozen"]);
+    expect(mock.balanceOf("thief")).toBe(10n);
   });
 });
 
@@ -82,7 +109,7 @@ describe("strikes follow the DID", () => {
     await run(create(), "ada2", 1100n);
     await settle(1, 101);
     await settle(2, 300);
-    await settle(3, 500);
+    await settle(3, 1, "nobody");
     expect((await mock.as("ada2").passport("2")).status).toBe("frozen");
     await expect(run(create(), "ada2", 1100n)).rejects.toThrow("frozen");
   });
@@ -134,7 +161,7 @@ describe("every message, response and event matches spec/contract-api.json", () 
     expect(valid, `${def}: ${ajv.errorsText()}`).toBe(true);
   };
 
-  it("holds across a run that uses all seven messages and all five events", async () => {
+  it("holds across a run that uses all eight messages and all six events", async () => {
     const seen = new Set<string>();
     const send = async (msg: ExecuteMsg, sender = "ada", funds = 0n) => {
       check("ExecuteMsg", msg);
@@ -156,7 +183,16 @@ describe("every message, response and event matches spec/contract-api.json", () 
     await send({ settle: { iou: iou("api", 3, 99) } });
     await send({ settle: { iou: iou("api", 4, 199) } });
     await send({ revoke: { passport_id: "1" } });
-    expect([...seen].sort()).toEqual(["frozen", "refused", "settled", "slashed", "strike"]);
+    mock.advance(601);
+    await send({ withdraw: { passport_id: "1" } });
+    expect([...seen].sort()).toEqual([
+      "frozen",
+      "refused",
+      "settled",
+      "slashed",
+      "strike",
+      "withdrawn",
+    ]);
 
     const client = mock.as("ada");
     check("VerifyResponse", await client.verify("1", "api"));

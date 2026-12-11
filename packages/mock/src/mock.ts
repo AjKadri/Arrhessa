@@ -47,6 +47,7 @@ interface State {
   allowed: Map<string, bigint>;
   settled: Map<string, Settled>;
   reported: Set<string>;
+  rewardPaid: boolean;
 }
 
 interface Iou {
@@ -81,6 +82,7 @@ export class MockContract {
   private readonly balances = new Map<string, bigint>();
   private readonly passports = new Map<string, State>();
   private readonly strikes = new Map<string, number>();
+  private readonly frozenAt = new Map<string, number>();
   private held = 0n;
 
   constructor(options: MockOptions) {
@@ -210,7 +212,8 @@ export class MockContract {
       const p = this.owned(sender, msg.revoke.passport_id);
       // A second revoke must not restart the grace period.
       p.revokedAt ??= this.time;
-    } else if ("settle" in msg) return this.settle(msg.settle.iou);
+    } else if ("withdraw" in msg) return this.withdraw(sender, msg.withdraw.passport_id);
+    else if ("settle" in msg) return this.settle(msg.settle.iou);
     else if ("report_equivocation" in msg) {
       const { first, second } = msg.report_equivocation;
       return this.equivocation(sender, first, second);
@@ -252,6 +255,7 @@ export class MockContract {
       allowed: allowanceMap(m.allowed),
       settled: new Map(),
       reported: new Set(),
+      rewardPaid: false,
     };
     this.take(sender, funds);
     this.passports.set(state.id.toString(), state);
@@ -296,9 +300,9 @@ export class MockContract {
     if (delta < 0n) throw new Error("cumulative_amount went backwards");
 
     const spentToday = this.spentToday(p);
-    const reason = rules.refusalReason({
-      status: this.status(p),
+    const outcome = rules.decideSettle({
       revokedAt: p.revokedAt,
+      frozenAt: this.frozenAt.get(p.ownerDid),
       now: this.time,
       payeeAllowed: p.allowed.has(iou.payee),
       deltaAmount: delta,
@@ -308,38 +312,59 @@ export class MockContract {
       spentToday,
       budget: p.budget,
     });
+    const { refusal, pay } = outcome;
     const ids = { passport_id: p.id.toString(), payee: iou.payee };
     const amounts = { seq: iou.seq.toString(), cumulative_amount: iou.cumulative.toString() };
+    if (outcome.close) p.settled.set(iou.payee, { seq: iou.seq, cumulative: iou.cumulative });
 
-    if (reason === undefined) {
-      p.budget -= delta;
+    const events: ContractEvent[] = [];
+    if (refusal === undefined || pay > 0n) {
+      p.budget -= pay;
       p.day = rules.dayOf(this.time);
-      p.spent = spentToday + delta;
-      p.settled.set(iou.payee, { seq: iou.seq, cumulative: iou.cumulative });
-      this.pay(iou.payee, delta);
-      return [
-        {
-          type: "settled",
-          attributes: {
-            ...ids,
-            ...amounts,
-            paid: delta.toString(),
-            budget_remaining: p.budget.toString(),
-          },
+      p.spent = spentToday + pay;
+      this.pay(iou.payee, pay);
+      events.push({
+        type: "settled",
+        attributes: {
+          ...ids,
+          ...amounts,
+          paid: pay.toString(),
+          budget_remaining: p.budget.toString(),
         },
-      ];
+      });
     }
-
-    const events: ContractEvent[] = [
-      { type: "refused", attributes: { ...ids, ...amounts, reason } },
-    ];
-    if (!rules.STRIKES[reason]) return events;
-    p.settled.set(iou.payee, { seq: iou.seq, cumulative: iou.cumulative });
-    const slash = rules.slashAmount(delta, p.bond);
-    events.push(this.strike(p, reason));
-    events.push(...this.slash(p, iou.payee, slash));
-    events.push(...this.frozenEvents(p));
+    if (refusal !== undefined) {
+      events.push({ type: "refused", attributes: { ...ids, ...amounts, reason: refusal } });
+    }
+    if (refusal !== undefined && outcome.strike) {
+      events.push(this.strike(p, refusal));
+      events.push(...this.slash(p, iou.payee, rules.slashAmount(outcome.slash, p.bond)));
+      events.push(...this.frozenEvents(p));
+    }
     return events;
+  }
+
+  private withdraw(sender: string, passportId: string): ContractEvent[] {
+    const p = this.owned(sender, passportId);
+    if (!rules.canWithdraw(p.revokedAt, this.frozenAt.get(p.ownerDid), this.time)) {
+      throw new Error("withdraw needs a revoke and the end of the grace period");
+    }
+    const { budget, bond } = p;
+    if (budget + bond === 0n) throw new Error("nothing to withdraw");
+    p.budget = 0n;
+    p.bond = 0n;
+    this.pay(p.owner, budget + bond);
+    return [
+      {
+        type: "withdrawn",
+        attributes: {
+          passport_id: p.id.toString(),
+          owner: p.owner,
+          budget: budget.toString(),
+          bond: bond.toString(),
+        },
+      },
+    ];
   }
 
   private equivocation(reporter: string, a: SignedIou, b: SignedIou): ContractEvent[] {
@@ -359,10 +384,14 @@ export class MockContract {
 
     const last = p.settled.get(first.payee) ?? { seq: 0n, cumulative: 0n };
     const highest = first.cumulative > second.cumulative ? first.cumulative : second.cumulative;
+    const listed = p.allowed.has(first.payee);
     const unpaid = highest > last.cumulative ? highest - last.cumulative : 0n;
+    const owed = listed ? rules.capped(unpaid, first.seq - last.seq, p.perCallCap) : 0n;
     const bondBefore = p.bond;
-    const slash = rules.slashAmount(unpaid, bondBefore);
-    const reward = rules.reporterReward(bondBefore, bondBefore - slash);
+    const slash = rules.slashAmount(owed, bondBefore);
+    const reward =
+      listed && !p.rewardPaid ? rules.reporterReward(bondBefore, bondBefore - slash) : 0n;
+    if (reward > 0n) p.rewardPaid = true;
 
     p.reported.add(key);
     p.settled.set(first.payee, {
@@ -379,6 +408,9 @@ export class MockContract {
   private strike(p: State, reason: string): ContractEvent {
     const count = this.didStrikes(p.ownerDid) + 1;
     this.strikes.set(p.ownerDid, count);
+    if (rules.isFrozenDid(count) && !this.frozenAt.has(p.ownerDid)) {
+      this.frozenAt.set(p.ownerDid, this.time);
+    }
     return {
       type: "strike",
       attributes: {

@@ -29,6 +29,7 @@ export type ExecuteMsg =
   | { set_caps: { passport_id: string; per_call_cap: string; daily_cap: string } }
   | { set_allowed: { passport_id: string; allowed: PayeeAllowance[] } }
   | { revoke: { passport_id: string } }
+  | { withdraw: { passport_id: string } }
   | { settle: { iou: SignedIou } }
   | { report_equivocation: { first: SignedIou; second: SignedIou } };
 
@@ -82,7 +83,8 @@ export type ContractEvent =
   | Event<"refused", "passport_id" | "payee" | "seq" | "cumulative_amount" | "reason">
   | Event<"strike", "passport_id" | "owner_did" | "reason" | "strikes">
   | Event<"slashed", "passport_id" | "owner_did" | "payee" | "amount" | "bond_remaining">
-  | Event<"frozen", "passport_id" | "owner_did" | "strikes">;
+  | Event<"frozen", "passport_id" | "owner_did" | "strikes">
+  | Event<"withdrawn", "passport_id" | "owner" | "budget" | "bond">;
 
 /** A connection to the passport contract, bound to one sender. */
 export interface ContractClient {

@@ -2,6 +2,8 @@ import { assertUint, U128_MAX, U64_MAX } from "./iou.ts";
 
 /** Contents of the X-IOU request header. See spec/iou.md. */
 export interface IouHeader {
+  chainId: string;
+  contract: string;
   passportId: bigint;
   payee: string;
   cumulativeAmount: bigint;
@@ -38,6 +40,8 @@ export function encodeIouHeader(header: IouHeader): string {
   assertUint("cumulativeAmount", header.cumulativeAmount, U128_MAX);
   assertUint("seq", header.seq, U64_MAX);
   const json = JSON.stringify({
+    chain_id: header.chainId,
+    contract: header.contract,
     passport_id: header.passportId.toString(),
     payee: header.payee,
     cumulative_amount: header.cumulativeAmount.toString(),
@@ -77,6 +81,8 @@ export function decodeIouHeader(value: string): IouHeader {
   };
 
   return {
+    chainId: text("chain_id"),
+    contract: text("contract"),
     passportId: uint("passport_id", U64_MAX),
     payee: text("payee"),
     cumulativeAmount: uint("cumulative_amount", U128_MAX),

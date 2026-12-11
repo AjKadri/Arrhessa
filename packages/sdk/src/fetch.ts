@@ -108,6 +108,8 @@ export async function arrhessaFetch(
     headers.set(
       "X-IOU",
       encodeIouHeader({
+        chainId: passport.chainId,
+        contract: passport.contract,
         passportId: passport.id,
         payee,
         cumulativeAmount: mine.cumulative,
@@ -117,10 +119,11 @@ export async function arrhessaFetch(
     );
     const paid = await send(url, { ...init, headers });
 
-    // The server said no: stop counting this price. The seq stays used. Without this, every
+    // The server said no, or that it did not serve the call: stop counting this price. The seq stays used. Without this, every
     // refused call would still be paid for by the next accepted one. After a network error
     // or any other status we cannot know, so the price stays counted.
-    if (paid.status === 402 && typeof (await body(paid)).reason === "string") {
+    const released = paid.headers.get("x-iou-released") === mine.seq.toString();
+    if (released || (paid.status === 402 && typeof (await body(paid)).reason === "string")) {
       await store.update(key, (s) =>
         s.seq === mine.seq ? { seq: s.seq, cumulative: s.cumulative - price } : s,
       );

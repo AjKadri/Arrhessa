@@ -63,8 +63,8 @@ function prepare(msg: ExecuteMsg): ExecuteMsg {
 }
 
 describe("spec/scenarios.json", () => {
-  it("has the six runs", () => {
-    expect(file.scenarios).toHaveLength(6);
+  it("has the eight runs", () => {
+    expect(file.scenarios).toHaveLength(8);
   });
 
   it.each(file.scenarios)("$name", async (scenario) => {

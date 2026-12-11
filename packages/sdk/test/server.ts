@@ -56,6 +56,9 @@ export async function startServer(price = PRICE) {
     if (server.onPayment?.()) return;
     if (server.reject) return refuse(server.reject);
 
+    if (iou.chainId !== passport.chainId || iou.contract !== passport.contract) {
+      return refuse("wrong_chain");
+    }
     const fields = {
       chainId: passport.chainId,
       contract: passport.contract,

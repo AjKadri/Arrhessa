@@ -1,0 +1,426 @@
+import {
+  assertUint,
+  U128_MAX,
+  U64_MAX,
+  verify,
+  type ContractClient,
+  type ContractEvent,
+  type ExecuteMsg,
+  type Passport,
+  type PassportByDidResponse,
+  type PayeeAllowance,
+  type SignedIou,
+  type VerifyResponse,
+} from "@arrhessa/core";
+import * as rules from "./rules.ts";
+
+export interface Identity {
+  did: string;
+  kycLevel: string;
+}
+
+export interface MockOptions {
+  chainId: string;
+  contract: string;
+  /** Block time in seconds. */
+  startTime?: number;
+}
+
+interface Settled {
+  seq: bigint;
+  cumulative: bigint;
+}
+
+interface State {
+  id: bigint;
+  owner: string;
+  ownerDid: string;
+  kycLevel: string;
+  agentPubkey: string;
+  revokedAt: number | undefined;
+  budget: bigint;
+  bond: bigint;
+  perCallCap: bigint;
+  dailyCap: bigint;
+  day: number;
+  spent: bigint;
+  allowed: Map<string, bigint>;
+  settled: Map<string, Settled>;
+  reported: Set<string>;
+}
+
+interface Iou {
+  payee: string;
+  seq: bigint;
+  cumulative: bigint;
+}
+
+function uint(name: string, text: string, max: bigint = U128_MAX): bigint {
+  if (!/^(0|[1-9][0-9]{0,38})$/.test(text)) throw new Error(`${name} is not a decimal integer`);
+  const value = BigInt(text);
+  assertUint(name, value, max);
+  return value;
+}
+
+const base64 = (text: string) => new Uint8Array(Buffer.from(text, "base64"));
+
+function allowanceMap(list: PayeeAllowance[]): Map<string, bigint> {
+  const map = new Map(list.map((a) => [a.payee, uint("allowance", a.allowance)]));
+  if (map.size !== list.length) throw new Error("a payee is listed twice");
+  return map;
+}
+
+/**
+ * In-memory passport contract with a bank ledger and a settable block clock.
+ * Every handler does all its checks before it changes anything.
+ */
+export class MockContract {
+  private time: number;
+  private readonly options: MockOptions;
+  private readonly identities = new Map<string, Identity>();
+  private readonly balances = new Map<string, bigint>();
+  private readonly passports = new Map<string, State>();
+  private readonly strikes = new Map<string, number>();
+  private held = 0n;
+
+  constructor(options: MockOptions) {
+    this.options = options;
+    this.time = options.startTime ?? Math.floor(Date.now() / 1000);
+  }
+
+  // ---- test controls: the chain around the contract ----
+
+  now(): number {
+    return this.time;
+  }
+
+  advance(seconds: number): void {
+    if (!Number.isInteger(seconds) || seconds < 0) throw new Error("time only moves forward");
+    this.time += seconds;
+  }
+
+  register(address: string, identity: Identity): void {
+    this.identities.set(address, identity);
+  }
+
+  fund(address: string, amount: bigint): void {
+    this.balances.set(address, this.balanceOf(address) + amount);
+  }
+
+  balanceOf(address: string): bigint {
+    return this.balances.get(address) ?? 0n;
+  }
+
+  contractBalance(): bigint {
+    return this.held;
+  }
+
+  /** A client that sends as `sender`. */
+  as(sender: string): ContractClient {
+    return {
+      execute: async (msg, funds = 0n) => ({ events: this.execute(sender, msg, funds) }),
+      verify: async (passportId, payee) => this.verifyQuery(passportId, payee),
+      passport: async (passportId) => this.view(this.get(passportId)),
+      passportByDid: async (did) => this.byDid(did),
+    };
+  }
+
+  // ---- queries ----
+
+  private get(passportId: string): State {
+    const state = this.passports.get(passportId);
+    if (!state) throw new Error(`no passport ${passportId}`);
+    return state;
+  }
+
+  private didStrikes(did: string): number {
+    return this.strikes.get(did) ?? 0;
+  }
+
+  private status(p: State): Passport["status"] {
+    if (rules.isFrozenDid(this.didStrikes(p.ownerDid))) return "frozen";
+    return p.revokedAt === undefined ? "active" : "revoked";
+  }
+
+  private spentToday(p: State): bigint {
+    return p.day === rules.dayOf(this.time) ? p.spent : 0n;
+  }
+
+  private view(p: State): Passport {
+    return {
+      passport_id: p.id.toString(),
+      owner: p.owner,
+      owner_did: p.ownerDid,
+      kyc_level: p.kycLevel,
+      agent_pubkey: p.agentPubkey,
+      status: this.status(p),
+      budget_remaining: p.budget.toString(),
+      bond: p.bond.toString(),
+      per_call_cap: p.perCallCap.toString(),
+      daily_cap: p.dailyCap.toString(),
+      spent_today: this.spentToday(p).toString(),
+      allowed: [...p.allowed].map(([payee, a]) => ({ payee, allowance: a.toString() })),
+      strikes: this.didStrikes(p.ownerDid),
+    };
+  }
+
+  private verifyQuery(passportId: string, payee: string): VerifyResponse {
+    const p = this.get(passportId);
+    const settled = p.settled.get(payee);
+    return {
+      passport: this.view(p),
+      payee_allowed: p.allowed.has(payee),
+      payee_allowance: (p.allowed.get(payee) ?? 0n).toString(),
+      settled_cumulative: (settled?.cumulative ?? 0n).toString(),
+      settled_seq: (settled?.seq ?? 0n).toString(),
+    };
+  }
+
+  private byDid(did: string): PassportByDidResponse {
+    const passports = [...this.passports.values()].filter((p) => p.ownerDid === did);
+    return { did, strikes: this.didStrikes(did), passports: passports.map((p) => this.view(p)) };
+  }
+
+  // ---- execute ----
+
+  private execute(sender: string, msg: ExecuteMsg, funds: bigint): ContractEvent[] {
+    assertUint("funds", funds, U128_MAX);
+    const takesFunds = "create_passport" in msg || "deposit" in msg;
+    if (!takesFunds && funds !== 0n) throw new Error("this message takes no funds");
+    if (funds > this.balanceOf(sender)) throw new Error("insufficient funds");
+
+    if ("create_passport" in msg) this.create(sender, msg.create_passport, funds);
+    else if ("deposit" in msg) {
+      const { passport_id, target } = msg.deposit;
+      const p = this.get(passport_id);
+      if (target !== "budget" && target !== "bond") throw new Error("unknown deposit target");
+      this.take(sender, funds);
+      p[target] += funds;
+    } else if ("set_caps" in msg) {
+      const { passport_id, per_call_cap, daily_cap } = msg.set_caps;
+      const p = this.owned(sender, passport_id);
+      const perCall = uint("per_call_cap", per_call_cap);
+      p.dailyCap = uint("daily_cap", daily_cap);
+      p.perCallCap = perCall;
+    } else if ("set_allowed" in msg) {
+      this.owned(sender, msg.set_allowed.passport_id).allowed = allowanceMap(
+        msg.set_allowed.allowed,
+      );
+    } else if ("revoke" in msg) {
+      const p = this.owned(sender, msg.revoke.passport_id);
+      // A second revoke must not restart the grace period.
+      p.revokedAt ??= this.time;
+    } else if ("settle" in msg) return this.settle(msg.settle.iou);
+    else if ("report_equivocation" in msg) {
+      const { first, second } = msg.report_equivocation;
+      return this.equivocation(sender, first, second);
+    } else throw new Error("unknown message");
+    return [];
+  }
+
+  private owned(sender: string, passportId: string): State {
+    const p = this.get(passportId);
+    if (p.owner !== sender) throw new Error("only the owner may do this");
+    return p;
+  }
+
+  private create(
+    sender: string,
+    m: Extract<ExecuteMsg, { create_passport: unknown }>["create_passport"],
+    funds: bigint,
+  ): void {
+    const identity = this.identities.get(sender);
+    if (!identity) throw new Error("sender has no ME ID");
+    if (rules.isFrozenDid(this.didStrikes(identity.did))) throw new Error("this DID is frozen");
+    const budget = uint("budget", m.budget);
+    const bond = uint("bond", m.bond);
+    if (funds !== budget + bond) throw new Error("funds must equal budget + bond");
+    if (base64(m.agent_pubkey).length !== 33) throw new Error("agent_pubkey must be 33 bytes");
+    const state: State = {
+      id: BigInt(this.passports.size + 1),
+      owner: sender,
+      ownerDid: identity.did,
+      kycLevel: identity.kycLevel,
+      agentPubkey: m.agent_pubkey,
+      revokedAt: undefined,
+      budget,
+      bond,
+      perCallCap: uint("per_call_cap", m.per_call_cap),
+      dailyCap: uint("daily_cap", m.daily_cap),
+      day: rules.dayOf(this.time),
+      spent: 0n,
+      allowed: allowanceMap(m.allowed),
+      settled: new Map(),
+      reported: new Set(),
+    };
+    this.take(sender, funds);
+    this.passports.set(state.id.toString(), state);
+  }
+
+  private take(from: string, amount: bigint): void {
+    this.balances.set(from, this.balanceOf(from) - amount);
+    this.held += amount;
+  }
+
+  private pay(to: string, amount: bigint): void {
+    this.held -= amount;
+    this.fund(to, amount);
+  }
+
+  /** Parses an IOU and checks the agent's signature on it. */
+  private checkIou(p: State, iou: SignedIou): Iou {
+    const seq = uint("seq", iou.seq, U64_MAX);
+    const cumulative = uint("cumulative_amount", iou.cumulative_amount);
+    const fields = {
+      chainId: this.options.chainId,
+      contract: this.options.contract,
+      passportId: p.id,
+      payee: iou.payee,
+      cumulativeAmount: cumulative,
+      seq,
+    };
+    if (!verify(fields, base64(iou.signature), base64(p.agentPubkey))) {
+      throw new Error("bad signature");
+    }
+    if (seq < rules.FIRST_SEQ) throw new Error("seq starts at 1");
+    return { payee: iou.payee, seq, cumulative };
+  }
+
+  private settle(signed: SignedIou): ContractEvent[] {
+    const p = this.get(signed.passport_id);
+    const iou = this.checkIou(p, signed);
+    const last = p.settled.get(iou.payee) ?? { seq: 0n, cumulative: 0n };
+    // Already settled: resubmitting is harmless.
+    if (iou.seq <= last.seq) return [];
+    const delta = iou.cumulative - last.cumulative;
+    if (delta < 0n) throw new Error("cumulative_amount went backwards");
+
+    const spentToday = this.spentToday(p);
+    const reason = rules.refusalReason({
+      status: this.status(p),
+      revokedAt: p.revokedAt,
+      now: this.time,
+      payeeAllowed: p.allowed.has(iou.payee),
+      deltaAmount: delta,
+      deltaSeq: iou.seq - last.seq,
+      perCallCap: p.perCallCap,
+      dailyCap: p.dailyCap,
+      spentToday,
+      budget: p.budget,
+    });
+    const ids = { passport_id: p.id.toString(), payee: iou.payee };
+    const amounts = { seq: iou.seq.toString(), cumulative_amount: iou.cumulative.toString() };
+
+    if (reason === undefined) {
+      p.budget -= delta;
+      p.day = rules.dayOf(this.time);
+      p.spent = spentToday + delta;
+      p.settled.set(iou.payee, { seq: iou.seq, cumulative: iou.cumulative });
+      this.pay(iou.payee, delta);
+      return [
+        {
+          type: "settled",
+          attributes: {
+            ...ids,
+            ...amounts,
+            paid: delta.toString(),
+            budget_remaining: p.budget.toString(),
+          },
+        },
+      ];
+    }
+
+    const events: ContractEvent[] = [
+      { type: "refused", attributes: { ...ids, ...amounts, reason } },
+    ];
+    if (!rules.STRIKES[reason]) return events;
+    p.settled.set(iou.payee, { seq: iou.seq, cumulative: iou.cumulative });
+    const slash = rules.slashAmount(delta, p.bond);
+    events.push(this.strike(p, reason));
+    events.push(...this.slash(p, iou.payee, slash));
+    events.push(...this.frozenEvents(p));
+    return events;
+  }
+
+  private equivocation(reporter: string, a: SignedIou, b: SignedIou): ContractEvent[] {
+    const p = this.get(a.passport_id);
+    const first = this.checkIou(p, a);
+    const second = this.checkIou(p, b);
+    if (
+      b.passport_id !== a.passport_id ||
+      first.payee !== second.payee ||
+      first.seq !== second.seq ||
+      first.cumulative === second.cumulative
+    ) {
+      throw new Error("not an equivocation");
+    }
+    const key = JSON.stringify([first.payee, first.seq.toString()]);
+    if (p.reported.has(key)) throw new Error("already reported");
+
+    const last = p.settled.get(first.payee) ?? { seq: 0n, cumulative: 0n };
+    const highest = first.cumulative > second.cumulative ? first.cumulative : second.cumulative;
+    const unpaid = highest > last.cumulative ? highest - last.cumulative : 0n;
+    const bondBefore = p.bond;
+    const slash = rules.slashAmount(unpaid, bondBefore);
+    const reward = rules.reporterReward(bondBefore, bondBefore - slash);
+
+    p.reported.add(key);
+    p.settled.set(first.payee, {
+      seq: first.seq > last.seq ? first.seq : last.seq,
+      cumulative: highest > last.cumulative ? highest : last.cumulative,
+    });
+    const events: ContractEvent[] = [this.strike(p, "equivocation")];
+    events.push(...this.slash(p, first.payee, slash));
+    events.push(...this.slash(p, reporter, reward));
+    events.push(...this.frozenEvents(p));
+    return events;
+  }
+
+  private strike(p: State, reason: string): ContractEvent {
+    const count = this.didStrikes(p.ownerDid) + 1;
+    this.strikes.set(p.ownerDid, count);
+    return {
+      type: "strike",
+      attributes: {
+        passport_id: p.id.toString(),
+        owner_did: p.ownerDid,
+        reason,
+        strikes: String(count),
+      },
+    };
+  }
+
+  private slash(p: State, payee: string, amount: bigint): ContractEvent[] {
+    if (amount === 0n) return [];
+    p.bond -= amount;
+    this.pay(payee, amount);
+    return [
+      {
+        type: "slashed",
+        attributes: {
+          passport_id: p.id.toString(),
+          owner_did: p.ownerDid,
+          payee,
+          amount: amount.toString(),
+          bond_remaining: p.bond.toString(),
+        },
+      },
+    ];
+  }
+
+  /** Emitted once, by the strike that reaches the threshold. */
+  private frozenEvents(p: State): ContractEvent[] {
+    const strikes = this.didStrikes(p.ownerDid);
+    if (strikes !== rules.FREEZE_THRESHOLD) return [];
+    return [
+      {
+        type: "frozen",
+        attributes: {
+          passport_id: p.id.toString(),
+          owner_did: p.ownerDid,
+          strikes: String(strikes),
+        },
+      },
+    ];
+  }
+}

@@ -210,6 +210,19 @@ importers:
         specifier: ^8.20.0
         version: 8.20.0
 
+  packages/sdk:
+    dependencies:
+      '@arrhessa/core':
+        specifier: workspace:*
+        version: link:../core
+    devDependencies:
+      '@noble/curves':
+        specifier: 2.5.0
+        version: 2.5.0
+      fake-indexeddb:
+        specifier: ^6.2.9
+        version: 6.2.9
+
 packages:
 
   '@cacheable/memory@2.2.0':
@@ -619,6 +632,10 @@ packages:
   expect-type@1.4.0:
     resolution: {integrity: sha512-KfYbmpRm0VbLjEvVa9yGwCi9GI34xvi7A/HXYWQO65CSD2u3MczUJSuwXKFIxlGsgBQizV9q5J9NHj4VG0n+pA==}
     engines: {node: '>=12.0.0'}
+
+  fake-indexeddb@6.2.9:
+    resolution: {integrity: sha512-riYRHgdGy2MzV5yqahreP5RmPUFNSQqQvJo1NfJri+p3OjBE9x1wF4xx1Ibvr47AZEjHOsBUVSLl5ihaGkmEWg==}
+    engines: {node: '>=18'}
 
   fast-deep-equal@3.1.3:
     resolution: {integrity: sha512-f3qQ9oQy9j2AhBe/H9VC91wLmKBCCU/gDOnKNAYG5hswO7BLKj09Hc5HYNz9cGI++xlpDCIgDaitVs03ATR84Q==}
@@ -1428,6 +1445,8 @@ snapshots:
   esutils@2.0.3: {}
 
   expect-type@1.4.0: {}
+
+  fake-indexeddb@6.2.9: {}
 
   fast-deep-equal@3.1.3: {}
 

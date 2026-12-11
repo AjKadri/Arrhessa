@@ -1,0 +1,17 @@
+{
+  "name": "@arrhessa/sdk",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./node": "./src/node.ts"
+  },
+  "dependencies": {
+    "@arrhessa/core": "workspace:*"
+  },
+  "devDependencies": {
+    "@noble/curves": "2.5.0",
+    "fake-indexeddb": "^6.2.9"
+  }
+}

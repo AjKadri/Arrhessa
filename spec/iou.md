@@ -40,7 +40,7 @@ The verifier takes `chain_id` and `contract` from its own configuration, and the
 
 > **PROPOSED: needs Lane A sign-off**
 
-`seq` is a counter per `(passport_id, payee)`. The first call to a payee is `1` and each later call adds exactly 1. This lets the contract enforce the per-call cap on cumulative IOUs:
+`seq` is a counter per `(passport_id, payee)`. The first call to a payee is `1` and each later call adds exactly 1. A payment with `seq` 0 is rejected, although the signature over it is well formed. This lets the contract enforce the per-call cap on cumulative IOUs:
 
 ```
 new_cumulative - settled_cumulative <= (new_seq - settled_seq) * per_call_cap
@@ -98,4 +98,18 @@ All six fields are required strings. Integers are decimal digits with no sign an
 ### Result
 
 - Accepted: the response carries `X-IOU-Accepted: <seq>`.
-- Rejected: `402` again, with the challenge body plus a `reason`: `bad_signature`, `stale_seq`, `over_allowance`, `passport_frozen` or `revoked`.
+- Rejected: `402` again, with the challenge body plus a `reason`: `bad_signature`, `stale_seq`, `over_allowance`, `passport_frozen`, `revoked`, `wrong_payee`, `wrong_chain`, `unknown_key` or `over_cap`.
+
+| reason | meaning |
+|---|---|
+| `bad_signature` | malformed header, or the signature does not verify |
+| `stale_seq` | `seq` is 0 or not above the last accepted one |
+| `over_allowance` | unsettled credit would exceed this payee's allowance, or the payee has none |
+| `passport_frozen` | the passport is frozen |
+| `revoked` | the passport is revoked |
+| `wrong_payee` | the IOU names a different payee than the challenge |
+| `wrong_chain` | the IOU was made for another chain or contract |
+| `unknown_key` | `pubkey` is not the passport's registered agent key |
+| `over_cap` | the amount breaks the per-call or daily cap |
+
+> **Open:** the `X-IOU` header carries no `chain_id` or `contract`, so a server cannot tell `wrong_chain` apart from `bad_signature`. Either the header gains those fields or `wrong_chain` is dropped.

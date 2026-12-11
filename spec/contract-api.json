@@ -98,9 +98,9 @@
                 "allowed": {
                   "type": "array",
                   "items": {
-                    "$ref": "#/$defs/Addr"
+                    "$ref": "#/$defs/PayeeAllowance"
                   },
-                  "uniqueItems": true
+                  "description": "One entry per payee."
                 }
               },
               "required": [
@@ -191,9 +191,9 @@
                 "allowed": {
                   "type": "array",
                   "items": {
-                    "$ref": "#/$defs/Addr"
+                    "$ref": "#/$defs/PayeeAllowance"
                   },
-                  "uniqueItems": true
+                  "description": "One entry per payee."
                 }
               },
               "required": [
@@ -391,9 +391,9 @@
         "allowed": {
           "type": "array",
           "items": {
-            "$ref": "#/$defs/Addr"
+            "$ref": "#/$defs/PayeeAllowance"
           },
-          "uniqueItems": true
+          "description": "One entry per payee."
         },
         "strikes": {
           "type": "integer",
@@ -431,13 +431,17 @@
         },
         "settled_seq": {
           "$ref": "#/$defs/Uint64"
+        },
+        "payee_allowance": {
+          "$ref": "#/$defs/Uint128"
         }
       },
       "required": [
         "passport",
         "payee_allowed",
         "settled_cumulative",
-        "settled_seq"
+        "settled_seq",
+        "payee_allowance"
       ],
       "additionalProperties": false
     },
@@ -585,7 +589,7 @@
             "bond_remaining"
           ],
           "additionalProperties": false,
-          "description": "Bond paid to the payee. Emitted by the contract as `wasm-slashed`."
+          "description": "Bond paid to `payee`: the unpaid payee, or the reporter of an equivocation. Emitted by the contract as `wasm-slashed`."
         },
         "frozen": {
           "type": "object",
@@ -612,6 +616,23 @@
       "required": [],
       "additionalProperties": false,
       "description": "Attribute values are strings, as on chain."
+    },
+    "PayeeAllowance": {
+      "type": "object",
+      "properties": {
+        "payee": {
+          "$ref": "#/$defs/Addr"
+        },
+        "allowance": {
+          "$ref": "#/$defs/Uint128"
+        }
+      },
+      "required": [
+        "payee",
+        "allowance"
+      ],
+      "additionalProperties": false,
+      "description": "allowance: the most unsettled credit this payee should extend. Not reserved from the budget."
     }
   }
 }

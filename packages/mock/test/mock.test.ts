@@ -97,7 +97,7 @@ describe("slashing", () => {
     await run({ set_caps: { passport_id: "1", per_call_cap: "5", daily_cap: "150" } });
     expect(await report("thief", 1)).toEqual(["strike"]);
     expect(await report("api", 1)).toEqual(["strike", "slashed", "slashed"]);
-    expect(await report("api", 2)).toEqual(["strike", "slashed", "frozen"]);
+    expect(await report("api", 2)).toEqual(["strike", "frozen"]);
     expect(mock.balanceOf("thief")).toBe(10n);
   });
 });

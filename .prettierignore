@@ -3,4 +3,7 @@ scripts/
 spec/
 *.md
 pnpm-lock.yaml
+.next/
+.data/
+next-env.d.ts
 .claude/

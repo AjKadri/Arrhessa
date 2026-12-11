@@ -30,3 +30,4 @@ HANDOFF.md
 
 # Local state of services
 .data/
+next-env.d.ts

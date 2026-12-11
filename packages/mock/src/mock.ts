@@ -338,7 +338,13 @@ export class MockContract {
     }
     if (refusal !== undefined && outcome.strike) {
       events.push(this.strike(p, refusal));
-      events.push(...this.slash(p, iou.payee, rules.slashAmount(outcome.slash, p.bond, p.allowed.get(iou.payee) ?? 0n)));
+      events.push(
+        ...this.slash(
+          p,
+          iou.payee,
+          rules.slashAmount(outcome.slash, p.bond, p.allowed.get(iou.payee) ?? 0n),
+        ),
+      );
       events.push(...this.frozenEvents(p));
     }
     return events;

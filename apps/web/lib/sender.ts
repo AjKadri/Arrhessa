@@ -2,12 +2,12 @@
 import { DirectSecp256k1HdWallet } from "@cosmjs/proto-signing";
 import { sha256 } from "@cosmjs/crypto";
 import { toHex } from "@cosmjs/encoding";
-import { BroadcastTxError, calculateFee, GasPrice, SigningStargateClient } from "@cosmjs/stargate";
+import { BroadcastTxError, SigningStargateClient } from "@cosmjs/stargate";
 import { TxRaw } from "cosmjs-types/cosmos/tx/v1beta1/tx";
 import type { Sender } from "./topup.ts";
 
-// The testnet node's minimum.
-const GAS_PRICE = "0.02umec";
+// ME Hub refuses any transaction paying less than this, whatever its gas (seen on testnet).
+const MIN_FEE = "10000";
 
 export function teamSender(rpc: string, mnemonic: string, denom: string): Sender {
   async function connect() {
@@ -24,7 +24,7 @@ export function teamSender(rpc: string, mnemonic: string, denom: string): Sender
         typeUrl: "/cosmos.bank.v1beta1.MsgSend",
         value: { fromAddress: from, toAddress: to, amount: [{ denom, amount: String(amount) }] },
       };
-      const fee = calculateFee(200_000, GasPrice.fromString(GAS_PRICE));
+      const fee = { gas: "200000", amount: [{ denom, amount: MIN_FEE }] };
       const expires = BigInt((await client.getHeight()) + 100);
       const signed = await client.sign(from, [message], fee, "", undefined, expires);
       const bytes = TxRaw.encode(signed).finish();
@@ -32,8 +32,11 @@ export function teamSender(rpc: string, mnemonic: string, denom: string): Sender
         hash: toHex(sha256(bytes)).toUpperCase(),
         async broadcast() {
           try {
-            return (await client.broadcastTx(bytes)).code === 0;
+            const result = await client.broadcastTx(bytes);
+            if (result.code !== 0) console.error(`top-up failed on chain: ${result.rawLog}`);
+            return result.code === 0;
           } catch (error) {
+            console.error(`top-up broadcast: ${(error as Error).message}`);
             if (error instanceof BroadcastTxError) return false;
             throw error;
           }

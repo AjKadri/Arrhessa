@@ -14,5 +14,5 @@ createMockServer({
   contract: env.CONTRACT_ADDRESS ?? "me1simulatedcontract",
   identity: (address) =>
     readMeId(env.REST_URL ?? "https://beta-hub-1317.explorer-testnet.me", address),
-  grant: BigInt(env.MOCK_GRANT ?? "1000000000"),
+  grant: BigInt(env.MOCK_GRANT ?? "100000000"),
 }).listen(port, () => console.log(`simulated contract on http://localhost:${port}`));

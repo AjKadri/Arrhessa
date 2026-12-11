@@ -194,7 +194,7 @@ export function Passports({ wallet, did }: { wallet: Wallet; did: string }) {
           <h2>Create a passport</h2>
           {SIMULATED && (
             <p>
-              <strong>Simulated contract</strong> You are given 10 simulated MEC for this. Nothing
+              <strong>Simulated contract</strong> You are given 1 simulated MEC for this. Nothing
               leaves your wallet.
             </p>
           )}
@@ -203,10 +203,10 @@ export function Passports({ wallet, did }: { wallet: Wallet; did: string }) {
           ) : (
             <form onSubmit={create}>
               {[
-                ["budget", "Budget (MEC)", "1"],
-                ["bond", "Bond (MEC)", "2"],
+                ["budget", "Budget (MEC)", "0.05"],
+                ["bond", "Bond (MEC)", "0.04"],
                 ["per_call_cap", "Most per call (MEC)", "0.01"],
-                ["daily_cap", "Most per day (MEC)", "0.5"],
+                ["daily_cap", "Most per day (MEC)", "0.03"],
               ].map(([name, text, value]) => (
                 <label key={name}>
                   {text}
@@ -223,7 +223,7 @@ export function Passports({ wallet, did }: { wallet: Wallet; did: string }) {
                     Allowance: most unpaid credit (MEC)
                     <input
                       name={`allowance-${api.payee}`}
-                      defaultValue="0.25"
+                      defaultValue="0.02"
                       inputMode="decimal"
                       required
                     />

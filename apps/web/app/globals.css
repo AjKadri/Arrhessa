@@ -32,6 +32,7 @@ label {
   display: block;
   margin: 0.5rem 0;
 }
+select,
 input:not([type="checkbox"]) {
   display: block;
   width: 100%;
@@ -46,4 +47,29 @@ button {
 }
 .error {
   color: #c0392b;
+}
+body {
+  overflow-wrap: anywhere;
+}
+.feed {
+  list-style: none;
+  padding: 0;
+}
+.feed li {
+  padding: 0.5rem 0;
+  border-top: 1px solid #8884;
+}
+.feed small {
+  display: block;
+  opacity: 0.75;
+}
+dl div {
+  padding: 0.25rem 0;
+}
+dt {
+  font-size: 0.85rem;
+  opacity: 0.75;
+}
+dd {
+  margin: 0;
 }

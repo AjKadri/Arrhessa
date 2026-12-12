@@ -1,7 +1,7 @@
 import type { NextConfig } from "next";
 
 const config: NextConfig = {
-  transpilePackages: ["@arrhessa/core"],
+  transpilePackages: ["@arrhessa/core", "@arrhessa/sdk"],
   // Stops `next dev` writing agent instruction files into the repo.
   agentRules: false,
   experimental: { agentUpgrade: false },

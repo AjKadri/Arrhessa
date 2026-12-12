@@ -213,6 +213,16 @@ importers:
         specifier: ^5.0.6
         version: 5.0.6
 
+  apps/indexer:
+    dependencies:
+      '@arrhessa/core':
+        specifier: workspace:*
+        version: link:../../packages/core
+    devDependencies:
+      '@arrhessa/mock-server':
+        specifier: workspace:*
+        version: link:../mock-server
+
   apps/mock-server:
     dependencies:
       '@arrhessa/core':
@@ -227,6 +237,9 @@ importers:
       '@arrhessa/core':
         specifier: workspace:*
         version: link:../../packages/core
+      '@arrhessa/sdk':
+        specifier: workspace:*
+        version: link:../../packages/sdk
       '@cosmjs/crypto':
         specifier: ^0.39.0
         version: 0.39.0

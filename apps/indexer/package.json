@@ -1,0 +1,16 @@
+{
+  "name": "@arrhessa/indexer",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": "./src/indexer.ts",
+  "scripts": {
+    "start": "node src/main.ts"
+  },
+  "dependencies": {
+    "@arrhessa/core": "workspace:*"
+  },
+  "devDependencies": {
+    "@arrhessa/mock-server": "workspace:*"
+  }
+}

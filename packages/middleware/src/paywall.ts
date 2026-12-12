@@ -17,9 +17,19 @@ export interface PaywallOptions {
   contract: string;
   ledger: Ledger;
   settler?: Settler;
+  /** Told about each call that was served and charged. */
+  onAccept?: (call: AcceptedCall) => void;
   /** How long a verify() answer may be reused. At most 5 seconds. */
   cacheMs?: number;
   now?: () => number;
+}
+
+export interface AcceptedCall {
+  passportId: string;
+  payee: string;
+  seq: string;
+  /** What this call added. */
+  amount: string;
 }
 
 export type RejectReason =
@@ -47,7 +57,7 @@ const max = (...values: bigint[]) => values.reduce((a, b) => (b > a ? b : a));
  * if the handler answers below 400.
  */
 export function arrhessa(options: PaywallOptions) {
-  const { price, payee, client, chainId, contract, ledger, settler } = options;
+  const { price, payee, client, chainId, contract, ledger, settler, onAccept } = options;
   const cacheMs = Math.min(options.cacheMs ?? 5000, 5000);
   const now = options.now ?? Date.now;
   const cache = new Map<string, { at: number; settlements: number; value: VerifyResponse }>();
@@ -182,6 +192,17 @@ export function arrhessa(options: PaywallOptions) {
           const entry = commit(id, iou);
           res.setHeader("x-iou-accepted", iou.seq.toString());
           settler?.accepted(entry);
+          try {
+            onAccept?.({
+              passportId: id,
+              payee,
+              seq: iou.seq.toString(),
+              amount: price.toString(),
+            });
+          } catch (error) {
+            // Reporting must never take down a call that is already charged.
+            console.error("onAccept failed:", error);
+          }
         } else {
           res.setHeader("x-iou-released", iou.seq.toString());
         }

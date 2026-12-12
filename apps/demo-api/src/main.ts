@@ -3,6 +3,7 @@ import { resolve } from "node:path";
 import { addressOf, contractInfo, httpContractClient, publicKeyOf } from "@arrhessa/core";
 import { createSettler, fileLedger } from "@arrhessa/middleware";
 import { createDemoApi } from "./app.ts";
+import { callLog } from "./calls.ts";
 import { claudeLlm } from "./llm.ts";
 import { spendGuard } from "./spend.ts";
 
@@ -44,6 +45,7 @@ createDemoApi({
   settler,
   payees,
   llm: claudeLlm(),
+  calls: callLog(resolve(data, "calls.json")),
   spend: spendGuard(
     resolve(data, "llm-spend.json"),
     Number(env.LLM_DAILY_CAP_USD ?? "1") * 1_000_000,

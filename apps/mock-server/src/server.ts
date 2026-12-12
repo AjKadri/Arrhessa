@@ -1,7 +1,14 @@
 // The simulated contract as an HTTP service, until the real one is deployed.
 import { readFileSync, renameSync, writeFileSync } from "node:fs";
 import { createServer, type IncomingMessage } from "node:http";
-import { verifyRequest, type ExecuteRequest } from "@arrhessa/core";
+import {
+  PAGE_SIZE,
+  verifyRequest,
+  type Activity,
+  type ContractEvent,
+  type ExecuteMsg,
+  type ExecuteRequest,
+} from "@arrhessa/core";
 import { MockContract, type Identity } from "@arrhessa/mock";
 
 export interface MockServerOptions {
@@ -42,23 +49,56 @@ export function createMockServer(options: MockServerOptions) {
   const info = { chain_id: chainId, contract, simulated: true };
   let nonces: Record<string, number> = {};
   let granted: string[] = [];
+  let log: string = crypto.randomUUID();
+  let records: Activity[] = [];
 
   try {
     const saved = JSON.parse(readFileSync(file, "utf8")) as {
       mock: string;
       nonces: typeof nonces;
       granted: string[];
+      log?: string;
+      records?: Activity[];
     };
     mock.restore(saved.mock);
-    ({ nonces, granted } = saved);
+    ({ nonces, granted, log = log, records = records } = saved);
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
   }
 
   const save = () => {
-    writeFileSync(`${file}.tmp`, JSON.stringify({ mock: mock.snapshot(), nonces, granted }));
+    writeFileSync(
+      `${file}.tmp`,
+      JSON.stringify({ mock: mock.snapshot(), nonces, granted, log, records }),
+    );
     renameSync(`${file}.tmp`, file);
   };
+
+  function record(passportId: string, type: string, attributes: Record<string, string>) {
+    const id = (records.at(-1)?.id ?? 0) + 1;
+    records = [...records, { id, time: Date.now(), passportId, type, attributes }].slice(-5000);
+  }
+
+  /** Runs a message and logs what it did. */
+  async function apply(sender: string, msg: ExecuteMsg, funds: bigint, did?: string) {
+    const client = mock.as(sender);
+    const revoking =
+      "revoke" in msg && (await client.passport(msg.revoke.passport_id)).status === "active";
+    const result = await client.execute(msg, funds);
+    if ("create_passport" in msg && did) {
+      const created = (await client.passportByDid(did)).passports.at(-1)!;
+      record(created.passport_id, "created", {
+        owner_did: did,
+        budget: created.budget_remaining,
+        bond: created.bond,
+      });
+    }
+    if ("revoke" in msg && revoking) record(msg.revoke.passport_id, "revoked", {});
+    for (const { type, attributes } of result.events as ContractEvent[]) {
+      record(attributes.passport_id, type, attributes);
+    }
+    return result;
+  }
 
   async function execute(body: ExecuteRequest) {
     const { sender, msg, funds, auth } = body;
@@ -96,7 +136,7 @@ export function createMockServer(options: MockServerOptions) {
       }
     }
     try {
-      return await mock.as(sender).execute(msg, BigInt(funds ?? "0"));
+      return await apply(sender, msg, BigInt(funds ?? "0"), found?.did);
     } finally {
       save();
     }
@@ -127,6 +167,12 @@ export function createMockServer(options: MockServerOptions) {
     void (async () => {
       if (request.method === "OPTIONS") return send(204, undefined);
       if (request.method === "GET" && request.url === "/info") return send(200, info);
+      const url = new URL(request.url ?? "/", "http://mock");
+      if (request.method === "GET" && url.pathname === "/events") {
+        const after = Number(url.searchParams.get("after") ?? 0) || 0;
+        const page = records.filter((r) => r.id > after).slice(0, PAGE_SIZE);
+        return send(200, { log, records: page });
+      }
       if (request.method === "POST" && request.url === "/query") {
         return send(200, await query(await readJson(request)));
       }

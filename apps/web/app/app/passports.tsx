@@ -11,13 +11,9 @@ import {
 } from "@arrhessa/core";
 import { API_URL, MOCK_URL, SIMULATED } from "../../lib/config.ts";
 import { save } from "../../lib/db.ts";
+import { FeedList } from "../../lib/feed.tsx";
 import type { Wallet } from "../../lib/wallet.ts";
-
-interface Api {
-  name: string;
-  payee: string;
-  price: string;
-}
+import { TryCall, type Api } from "./try-call.tsx";
 
 const toBase64 = (bytes: Uint8Array) => btoa(String.fromCharCode(...bytes));
 
@@ -185,8 +181,14 @@ export function Passports({ wallet, did }: { wallet: Wallet; did: string }) {
                 Withdraw
               </button>
               <p>Withdraw works 10 minutes after revoking, so APIs can collect what they earned.</p>
+              {p.status === "active" && apis && <TryCall passport={p} apis={apis} />}
             </>
           )}
+          <h3>Live feed</h3>
+          <FeedList passport={p.passport_id} limit={20} />
+          <p>
+            <a href={`/verify/${p.passport_id}`}>Public page for this passport</a>
+          </p>
         </section>
       ))}
       {!usable && (

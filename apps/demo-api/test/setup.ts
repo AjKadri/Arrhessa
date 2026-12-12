@@ -60,5 +60,5 @@ export async function setup(llm: Llm = stubLlm, capMicroUsd = 10_000_000) {
     server.close();
     await rm(folder, { recursive: true, force: true });
   };
-  return { mock, post, settler, ledger, spend, settlements, close };
+  return { mock, post, url, settler, ledger, spend, settlements, close };
 }

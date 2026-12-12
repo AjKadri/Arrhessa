@@ -2,8 +2,9 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { formatMec, readBalance, readMeId, type MeId } from "@arrhessa/core";
-import { DENOM, FAUCET_URL, REST_URL } from "../../lib/config.ts";
+import { DENOM, FAUCET_URL, REST_URL, SIMULATED } from "../../lib/config.ts";
 import { load, save, saveOnce } from "../../lib/db.ts";
+import { FeedList, useFeed } from "../../lib/feed.tsx";
 import { newMnemonic, walletFrom, type Wallet } from "../../lib/wallet.ts";
 import { Passports } from "./passports.tsx";
 
@@ -177,7 +178,31 @@ function Onboarding({ wallet }: { wallet: Wallet }) {
           </>
         )}
       </section>
+      {!meId && <Meanwhile />}
       {ready && <Passports wallet={wallet} did={meId!.did} />}
     </>
+  );
+}
+
+/** Something real to look at while the ME ID reaches the chain. */
+function Meanwhile() {
+  const newest = useFeed(undefined, 1).feed?.events[0]?.passportId;
+  return (
+    <section>
+      <h2>Meanwhile: recent passport activity</h2>
+      {SIMULATED && (
+        <p>
+          <strong>Simulated contract</strong> data.
+        </p>
+      )}
+      <FeedList limit={8} />
+      {newest && (
+        <p>
+          <a href={`/verify/${newest}`} target="_blank" rel="noopener">
+            See what an API can check about passport {newest}
+          </a>
+        </p>
+      )}
+    </section>
   );
 }

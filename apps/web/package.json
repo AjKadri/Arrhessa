@@ -12,6 +12,7 @@
   },
   "dependencies": {
     "@arrhessa/core": "workspace:*",
+    "@arrhessa/sdk": "workspace:*",
     "@cosmjs/crypto": "^0.39.0",
     "@cosmjs/encoding": "^0.39.0",
     "@cosmjs/proto-signing": "^0.39.0",

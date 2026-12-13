@@ -18,7 +18,7 @@ use cw_multi_test::{
 
 pub const DENOM: &str = "umec";
 pub const ADA_DID: &str = "2612116569891";
-/// Any well-formed compressed key will do until settle checks signatures.
+/// The public key of AGENT_PRIVATE_KEY_HEX, the spec's test agent key.
 pub const AGENT_PUBKEY_HEX: &str =
     "034f355bdcb7cc0af728ef3cceb9615d90684bb5b2ca5f859ab0f0b704075871aa";
 
@@ -105,6 +105,16 @@ impl Suite {
     }
 
     pub fn with_min_kyc(min_kyc_level: Option<u8>) -> Self {
+        Self::build(min_kyc_level, None)
+    }
+
+    /// A fresh contract where only the named wallets hold MEC, as a scenario in
+    /// spec/scenarios.json starts. Names are the scenario's (ada, summarise, ...).
+    pub fn with_wallets(wallets: &[(String, u128)]) -> Self {
+        Self::build(None, Some(wallets))
+    }
+
+    fn build(min_kyc_level: Option<u8>, wallets: Option<&[(String, u128)]>) -> Self {
         let api = MockApiBech32::new("me");
         let addr = |n: &str| api.addr_make(n);
         let (ada, bob, summarise, translate, stranger, reporter, inactive, unverified) = (
@@ -128,24 +138,32 @@ impl Suite {
         ids.insert(inactive.to_string(), id("2612116569893", false, 1));
         ids.insert(unverified.to_string(), id("2612116569894", true, 0));
 
-        let funded = [&ada, &bob, &stranger, &inactive, &unverified];
+        let funded: Vec<(Addr, Vec<Coin>)> = match wallets {
+            None => [&ada, &bob, &stranger, &inactive, &unverified]
+                .into_iter()
+                .map(|a| {
+                    (
+                        a.clone(),
+                        vec![
+                            Coin::new(1_000_000_000, DENOM),
+                            Coin::new(1_000_000_000, "uatom"),
+                        ],
+                    )
+                })
+                .collect(),
+            Some(w) => w
+                .iter()
+                .filter(|(_, amount)| *amount > 0)
+                .map(|(name, amount)| (addr(name), coins(*amount, DENOM)))
+                .collect(),
+        };
         let mut app = AppBuilder::new()
             .with_api(api)
             .with_stargate(MeHub { ids })
             .with_wasm(WasmKeeper::new().with_address_generator(MockAddressGenerator))
             .build(|router, _api, storage| {
-                for a in funded {
-                    router
-                        .bank
-                        .init_balance(
-                            storage,
-                            a,
-                            vec![
-                                Coin::new(1_000_000_000, DENOM),
-                                Coin::new(1_000_000_000, "uatom"),
-                            ],
-                        )
-                        .unwrap();
+                for (a, balance) in funded {
+                    router.bank.init_balance(storage, &a, balance).unwrap();
                 }
             });
         let code = app.store_code(Box::new(
@@ -290,4 +308,61 @@ pub fn custom_events(res: &AppResponse) -> Vec<(String, Vec<(String, String)>)> 
 /// The contract error's text, for asserting why a message failed.
 pub fn err_text(e: anyhow::Error) -> String {
     e.root_cause().to_string()
+}
+
+/// The test agent key of spec/scenarios.json (public, never funded). Its public key is
+/// AGENT_PUBKEY_HEX.
+pub const AGENT_PRIVATE_KEY_HEX: &str =
+    "1111111111111111111111111111111111111111111111111111111111111111";
+
+impl Suite {
+    /// An IOU signed with `key_hex` for this contract on the suite's chain.
+    pub fn iou_signed_by(
+        &self,
+        key_hex: &str,
+        passport_id: u64,
+        payee: &Addr,
+        cumulative: u128,
+        seq: u64,
+    ) -> arrhessa_passport::msg::SignedIou {
+        use k256::ecdsa::{signature::hazmat::PrehashSigner, Signature, SigningKey};
+        let digest = arrhessa_iou::digest(&arrhessa_iou::IouFields {
+            chain_id: &self.app.block_info().chain_id,
+            contract: self.contract.as_str(),
+            passport_id,
+            payee: payee.as_str(),
+            cumulative_amount: cumulative,
+            seq,
+        })
+        .unwrap();
+        let key = SigningKey::from_slice(&hex(key_hex)).unwrap();
+        let sig: Signature = key.sign_prehash(&digest).unwrap();
+        let sig = sig.normalize_s().unwrap_or(sig);
+        arrhessa_passport::msg::SignedIou {
+            passport_id: Uint64::new(passport_id),
+            payee: payee.to_string(),
+            cumulative_amount: Uint128::new(cumulative),
+            seq: Uint64::new(seq),
+            signature: Binary::from(sig.to_bytes().to_vec()),
+        }
+    }
+
+    /// An IOU signed by the passport's agent.
+    pub fn iou(
+        &self,
+        passport_id: u64,
+        payee: &Addr,
+        cumulative: u128,
+        seq: u64,
+    ) -> arrhessa_passport::msg::SignedIou {
+        self.iou_signed_by(AGENT_PRIVATE_KEY_HEX, passport_id, payee, cumulative, seq)
+    }
+
+    pub fn settle(
+        &mut self,
+        sender: &Addr,
+        iou: arrhessa_passport::msg::SignedIou,
+    ) -> AnyResult<AppResponse> {
+        self.exec(sender, &ExecuteMsg::Settle { iou }, 0)
+    }
 }

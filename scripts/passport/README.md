@@ -3,7 +3,8 @@
 Lane A, step 1 of the passport contract: the basics. `contracts/arrhessa-passport` can create a
 passport (checked against the owner's ME ID, the way Gate 0 proved works), take deposits, change
 caps and the allowed payee list, revoke, and withdraw after the 10-minute grace period.
-`settle` and `report_equivocation` come in the next steps.
+The contract also has `settle` and `report_equivocation`, checked locally against all of
+spec/scenarios.json; running those scenarios on testnet comes next.
 
 ## Pass criteria
 

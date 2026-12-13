@@ -56,6 +56,24 @@ pub enum ExecuteMsg {
     /// Owner only, once the grace period after revoke (and after a freeze, if any) has passed.
     /// Returns the remaining budget and bond.
     Withdraw { passport_id: Uint64 },
+    /// Anyone may submit; funds go to the payee. A rule broken by the IOU does not error: it
+    /// is answered with `refused`, and usually a `strike` and a bond slash.
+    Settle { iou: SignedIou },
+    /// Anyone may submit two IOUs the agent signed for the same passport, payee and seq with
+    /// different amounts. Strikes the owner's DID, pays the payee from the bond (at most its
+    /// allowance) and the first reporter of a listed payee 10% of the bond.
+    ReportEquivocation { first: SignedIou, second: SignedIou },
+}
+
+/// An IOU as the agent signed it (spec/iou.md).
+#[cw_serde]
+pub struct SignedIou {
+    pub passport_id: Uint64,
+    pub payee: String,
+    pub cumulative_amount: Uint128,
+    pub seq: Uint64,
+    /// 64-byte compact low-S secp256k1 signature over the IOU digest.
+    pub signature: Binary,
 }
 
 #[cw_serde]

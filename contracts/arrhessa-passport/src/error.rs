@@ -71,4 +71,28 @@ pub enum ContractError {
 
     #[error("already withdrawn")]
     AlreadyWithdrawn,
+
+    #[error("nothing to withdraw")]
+    NothingToWithdraw,
+
+    #[error("this message takes no funds")]
+    NoFundsExpected,
+
+    #[error("the IOU signature is not a valid low-S signature by the passport's agent key")]
+    BadSignature,
+
+    #[error("IOU seq starts at 1")]
+    ZeroSeq,
+
+    #[error("IOU {0} is too long to sign")]
+    IouTooLong(&'static str),
+
+    #[error("cumulative_amount went backwards: settled {settled}, IOU {iou}")]
+    CumulativeBackwards { settled: String, iou: String },
+
+    #[error("not an equivocation: the two IOUs need the same passport, payee and seq and different amounts")]
+    NotEquivocation,
+
+    #[error("this equivocation was already reported")]
+    AlreadyReported,
 }

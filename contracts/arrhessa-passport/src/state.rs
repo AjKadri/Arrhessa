@@ -39,6 +39,9 @@ pub struct PassportState {
     pub revoked_at: Option<Timestamp>,
     pub withdrawn: bool,
     pub created_at: Timestamp,
+    /// The reporter reward for an equivocation is paid once per passport.
+    #[serde(default)]
+    pub reward_paid: bool,
 }
 
 /// Strikes and freezes belong to the owner's DID, across all of its passports.
@@ -49,7 +52,8 @@ pub struct DidRecord {
     pub frozen_at: Option<Timestamp>,
 }
 
-/// What has been settled so far for one (passport, payee). Written by settle (not built yet).
+/// What has been settled so far for one (passport, payee). Written by settle and by
+/// report_equivocation; an IOU at or below `settled_seq` is never processed again.
 #[cw_serde]
 #[derive(Default)]
 pub struct PayeeLedger {
@@ -64,3 +68,8 @@ pub const DIDS: Map<&str, DidRecord> = Map::new("dids");
 /// (owner DID, passport id) for passport_by_did.
 pub const DID_PASSPORTS: Map<(&str, u64), ()> = Map::new("did_passports");
 pub const LEDGER: Map<(u64, &Addr), PayeeLedger> = Map::new("ledger");
+/// (passport id, payee, seq) of every equivocation already reported.
+pub const REPORTED: Map<(u64, &Addr, u64), ()> = Map::new("reported");
+/// Share of the bond (before the payee's slash) paid to the first reporter of a listed payee's
+/// equivocation.
+pub const REPORTER_REWARD_PERCENT: u128 = 10;

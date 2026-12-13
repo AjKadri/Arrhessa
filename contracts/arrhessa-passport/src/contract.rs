@@ -10,11 +10,12 @@ use crate::did;
 use crate::error::ContractError;
 use crate::msg::{
     ConfigResponse, ExecuteMsg, InstantiateMsg, MigrateMsg, Passport, PassportByDidResponse,
-    PayeeAllowance, QueryMsg, Status, Target, VerifyResponse,
+    PayeeAllowance, QueryMsg, SignedIou, Status, Target, VerifyResponse,
 };
 use crate::state::{
-    Allowance, Config, DidRecord, PassportState, CONFIG, DIDS, DID_PASSPORTS, FREEZE_AT_STRIKES,
-    GRACE_SECONDS, LEDGER, MAX_PAYEES, NEXT_ID, PASSPORTS, SECONDS_PER_DAY,
+    Allowance, Config, DidRecord, PassportState, PayeeLedger, CONFIG, DIDS, DID_PASSPORTS,
+    FREEZE_AT_STRIKES, GRACE_SECONDS, LEDGER, MAX_PAYEES, NEXT_ID, PASSPORTS, REPORTED,
+    REPORTER_REWARD_PERCENT, SECONDS_PER_DAY,
 };
 
 const CONTRACT_NAME: &str = "crates.io:arrhessa-passport";
@@ -87,6 +88,10 @@ pub fn execute(
         } => set_allowed(deps, env, info, passport_id.u64(), allowed),
         ExecuteMsg::Revoke { passport_id } => revoke(deps, env, info, passport_id.u64()),
         ExecuteMsg::Withdraw { passport_id } => withdraw(deps, env, info, passport_id.u64()),
+        ExecuteMsg::Settle { iou } => settle(deps, env, info, iou),
+        ExecuteMsg::ReportEquivocation { first, second } => {
+            report_equivocation(deps, env, info, first, second)
+        }
     }
 }
 
@@ -249,6 +254,7 @@ fn create_passport(
         revoked_at: None,
         withdrawn: false,
         created_at: env.block.time,
+        reward_paid: false,
     };
     PASSPORTS.save(deps.storage, id, &p)?;
     DID_PASSPORTS.save(deps.storage, (&me.did, id), &())?;
@@ -378,13 +384,16 @@ fn withdraw(
     }
 
     let (budget, bond) = (p.budget, p.bond);
+    let total = budget.checked_add(bond)?;
+    if total.is_zero() {
+        return Err(ContractError::NothingToWithdraw);
+    }
     p.budget = Uint128::zero();
     p.bond = Uint128::zero();
     p.withdrawn = true;
     PASSPORTS.save(deps.storage, id, &p)?;
 
-    let total = budget.checked_add(bond)?;
-    let mut res = Response::new()
+    Ok(Response::new()
         .add_attribute("action", "withdraw")
         .add_event(
             Event::new("withdrawn")
@@ -392,14 +401,384 @@ fn withdraw(
                 .add_attribute("owner", p.owner.as_str())
                 .add_attribute("budget", budget)
                 .add_attribute("bond", bond),
-        );
-    if !total.is_zero() {
-        res = res.add_message(BankMsg::Send {
+        )
+        .add_message(BankMsg::Send {
             to_address: p.owner.into_string(),
             amount: coins(total.u128(), config.denom),
-        });
+        }))
+}
+
+// ---------------- settle and equivocation ----------------
+
+/// An IOU whose signature checked out.
+struct Iou {
+    payee: Addr,
+    cumulative: Uint128,
+    seq: u64,
+}
+
+fn no_funds(info: &MessageInfo) -> Result<(), ContractError> {
+    if info.funds.is_empty() {
+        Ok(())
+    } else {
+        Err(ContractError::NoFundsExpected)
     }
-    Ok(res)
+}
+
+/// Checks the agent's signature over the IOU as this contract on this chain would sign it
+/// (spec/iou.md), then that seq starts at 1.
+fn check_iou(
+    deps: Deps,
+    env: &Env,
+    p: &PassportState,
+    signed: &SignedIou,
+) -> Result<Iou, ContractError> {
+    let payee = deps.api.addr_validate(&signed.payee)?;
+    let fields = arrhessa_iou::IouFields {
+        chain_id: &env.block.chain_id,
+        contract: env.contract.address.as_str(),
+        passport_id: p.id,
+        payee: payee.as_str(),
+        cumulative_amount: signed.cumulative_amount.u128(),
+        seq: signed.seq.u64(),
+    };
+    let digest = arrhessa_iou::digest(&fields).map_err(|e| match e {
+        arrhessa_iou::EncodeError::TooLong(what) => ContractError::IouTooLong(what),
+    })?;
+    let sig = signed.signature.as_slice();
+    // The host accepts high-S signatures too; the spec allows only low-S, so an IOU has one
+    // valid signature and its signature cannot be changed into a second "different" IOU.
+    if !arrhessa_iou::is_low_s(sig)
+        || !deps
+            .api
+            .secp256k1_verify(&digest, sig, p.agent_pubkey.as_slice())
+            .unwrap_or(false)
+    {
+        return Err(ContractError::BadSignature);
+    }
+    if signed.seq.is_zero() {
+        return Err(ContractError::ZeroSeq);
+    }
+    Ok(Iou {
+        payee,
+        cumulative: signed.cumulative_amount,
+        seq: signed.seq.u64(),
+    })
+}
+
+/// More than `GRACE_SECONDS` have passed since `since`.
+fn grace_over(since: Option<cosmwasm_std::Timestamp>, now: u64) -> bool {
+    since.is_some_and(|t| now > t.seconds() + GRACE_SECONDS)
+}
+
+/// The most the calls between two seqs may add up to: `delta_seq` calls of `per_call_cap` each.
+fn capped(delta: Uint128, delta_seq: u64, per_call_cap: Uint128) -> Uint128 {
+    delta.min(Uint128::from(delta_seq).saturating_mul(per_call_cap))
+}
+
+fn allowance_of(p: &PassportState, payee: &Addr) -> Option<Uint128> {
+    p.allowed
+        .iter()
+        .find(|a| a.payee == *payee)
+        .map(|a| a.allowance)
+}
+
+/// Collects what one settle or report does: events in order and payments out.
+struct Outcome {
+    events: Vec<Event>,
+    pays: Vec<(Addr, Uint128)>,
+}
+
+impl Outcome {
+    fn new() -> Self {
+        Outcome {
+            events: vec![],
+            pays: vec![],
+        }
+    }
+
+    fn pay(&mut self, to: &Addr, amount: Uint128) {
+        if !amount.is_zero() {
+            self.pays.push((to.clone(), amount));
+        }
+    }
+
+    /// Adds a strike to the owner's DID; the strike that reaches the threshold freezes it.
+    fn strike(
+        &mut self,
+        deps: &mut DepsMut,
+        now: cosmwasm_std::Timestamp,
+        p: &PassportState,
+        reason: &str,
+    ) -> StdResult<()> {
+        let mut rec = DIDS
+            .may_load(deps.storage, &p.owner_did)?
+            .unwrap_or_default();
+        rec.strikes += 1;
+        if rec.strikes >= FREEZE_AT_STRIKES && rec.frozen_at.is_none() {
+            rec.frozen_at = Some(now);
+        }
+        DIDS.save(deps.storage, &p.owner_did, &rec)?;
+        self.events.push(
+            Event::new("strike")
+                .add_attribute("passport_id", p.id.to_string())
+                .add_attribute("owner_did", &p.owner_did)
+                .add_attribute("reason", reason)
+                .add_attribute("strikes", rec.strikes.to_string()),
+        );
+        Ok(())
+    }
+
+    /// Pays `amount` from the bond to `to`. Callers have already limited it to the bond.
+    fn slash(&mut self, p: &mut PassportState, to: &Addr, amount: Uint128) -> StdResult<()> {
+        if amount.is_zero() {
+            return Ok(());
+        }
+        p.bond = p.bond.checked_sub(amount)?;
+        self.pay(to, amount);
+        self.events.push(
+            Event::new("slashed")
+                .add_attribute("passport_id", p.id.to_string())
+                .add_attribute("owner_did", &p.owner_did)
+                .add_attribute("payee", to.as_str())
+                .add_attribute("amount", amount)
+                .add_attribute("bond_remaining", p.bond),
+        );
+        Ok(())
+    }
+
+    /// Emitted once, by the strike that reaches the threshold.
+    fn frozen(&mut self, deps: &DepsMut, p: &PassportState) -> StdResult<()> {
+        let rec = DIDS
+            .may_load(deps.storage, &p.owner_did)?
+            .unwrap_or_default();
+        if rec.strikes == FREEZE_AT_STRIKES {
+            self.events.push(
+                Event::new("frozen")
+                    .add_attribute("passport_id", p.id.to_string())
+                    .add_attribute("owner_did", &p.owner_did)
+                    .add_attribute("strikes", rec.strikes.to_string()),
+            );
+        }
+        Ok(())
+    }
+
+    fn into_response(self, action: &str, denom: &str) -> Response {
+        let mut res = Response::new()
+            .add_attribute("action", action)
+            .add_events(self.events);
+        for (to, amount) in self.pays {
+            res = res.add_message(BankMsg::Send {
+                to_address: to.into_string(),
+                amount: coins(amount.u128(), denom),
+            });
+        }
+        res
+    }
+}
+
+fn settle(
+    mut deps: DepsMut,
+    env: Env,
+    info: MessageInfo,
+    signed: SignedIou,
+) -> Result<Response, ContractError> {
+    no_funds(&info)?;
+    let config = CONFIG.load(deps.storage)?;
+    let id = signed.passport_id.u64();
+    let mut p = load_passport(deps.as_ref(), id)?;
+    let iou = check_iou(deps.as_ref(), &env, &p, &signed)?;
+    let last = LEDGER
+        .may_load(deps.storage, (id, &iou.payee))?
+        .unwrap_or_default();
+    let mut out = Outcome::new();
+    // Already settled: resubmitting is harmless.
+    if iou.seq <= last.settled_seq {
+        return Ok(out.into_response("settle", &config.denom));
+    }
+    let delta = iou
+        .cumulative
+        .checked_sub(last.settled_cumulative)
+        .map_err(|_| ContractError::CumulativeBackwards {
+            settled: last.settled_cumulative.to_string(),
+            iou: iou.cumulative.to_string(),
+        })?;
+
+    let now = env.block.time.seconds();
+    let today = now / SECONDS_PER_DAY;
+    let spent_today = if p.spent_day == today {
+        p.spent_today
+    } else {
+        Uint128::zero()
+    };
+    let frozen_at = did_record(deps.as_ref(), &p.owner_did)?.frozen_at;
+
+    // What this IOU comes to: (refusal, paid from the budget, owed from the bond, strike?).
+    // A strike also closes the IOU; a refusal without one leaves it open.
+    let (refusal, pay, owed_from_bond, strike) = if grace_over(frozen_at, now) {
+        (Some("frozen"), Uint128::zero(), Uint128::zero(), false)
+    } else if grace_over(p.revoked_at, now) {
+        (Some("revoked"), Uint128::zero(), Uint128::zero(), false)
+    } else if allowance_of(&p, &iou.payee).is_none() {
+        // An unlisted payee gets nothing, not even from the bond.
+        (
+            Some("payee_not_allowed"),
+            Uint128::zero(),
+            Uint128::zero(),
+            true,
+        )
+    } else {
+        let owed = capped(delta, iou.seq - last.settled_seq, p.per_call_cap);
+        // Once the DID is frozen the bond pays nothing more, even in the grace period.
+        let from_bond = if frozen_at.is_none() {
+            owed
+        } else {
+            Uint128::zero()
+        };
+        if spent_today.checked_add(owed)? > p.daily_cap {
+            (Some("over_daily_cap"), Uint128::zero(), from_bond, true)
+        } else if owed > p.budget {
+            (
+                Some("insufficient_budget"),
+                Uint128::zero(),
+                from_bond,
+                true,
+            )
+        } else if owed < delta {
+            (Some("over_per_call_cap"), owed, Uint128::zero(), true)
+        } else {
+            (None, owed, Uint128::zero(), false)
+        }
+    };
+    let closes = refusal.is_none() || strike;
+    if closes {
+        LEDGER.save(
+            deps.storage,
+            (id, &iou.payee),
+            &PayeeLedger {
+                settled_cumulative: iou.cumulative,
+                settled_seq: iou.seq,
+            },
+        )?;
+    }
+
+    if refusal.is_none() || !pay.is_zero() {
+        p.budget = p.budget.checked_sub(pay)?;
+        p.spent_day = today;
+        p.spent_today = spent_today.checked_add(pay)?;
+        out.pay(&iou.payee, pay);
+        out.events.push(
+            Event::new("settled")
+                .add_attribute("passport_id", id.to_string())
+                .add_attribute("payee", iou.payee.as_str())
+                .add_attribute("seq", iou.seq.to_string())
+                .add_attribute("cumulative_amount", iou.cumulative)
+                .add_attribute("paid", pay)
+                .add_attribute("budget_remaining", p.budget),
+        );
+    }
+    if let Some(reason) = refusal {
+        out.events.push(
+            Event::new("refused")
+                .add_attribute("passport_id", id.to_string())
+                .add_attribute("payee", iou.payee.as_str())
+                .add_attribute("seq", iou.seq.to_string())
+                .add_attribute("cumulative_amount", iou.cumulative)
+                .add_attribute("reason", reason),
+        );
+        if strike {
+            out.strike(&mut deps, env.block.time, &p, reason)?;
+            // One settlement slashes at most the payee's allowance and never more than the bond.
+            let allowance = allowance_of(&p, &iou.payee).unwrap_or_default();
+            let amount = owed_from_bond.min(allowance).min(p.bond);
+            out.slash(&mut p, &iou.payee, amount)?;
+            out.frozen(&deps, &p)?;
+        }
+    }
+    PASSPORTS.save(deps.storage, id, &p)?;
+    Ok(out
+        .into_response("settle", &config.denom)
+        .add_attribute("passport_id", id.to_string()))
+}
+
+fn report_equivocation(
+    mut deps: DepsMut,
+    env: Env,
+    info: MessageInfo,
+    first: SignedIou,
+    second: SignedIou,
+) -> Result<Response, ContractError> {
+    no_funds(&info)?;
+    let config = CONFIG.load(deps.storage)?;
+    let id = first.passport_id.u64();
+    let mut p = load_passport(deps.as_ref(), id)?;
+    let a = check_iou(deps.as_ref(), &env, &p, &first)?;
+    let b = check_iou(deps.as_ref(), &env, &p, &second)?;
+    if second.passport_id != first.passport_id
+        || a.payee != b.payee
+        || a.seq != b.seq
+        || a.cumulative == b.cumulative
+    {
+        return Err(ContractError::NotEquivocation);
+    }
+    if REPORTED.has(deps.storage, (id, &a.payee, a.seq)) {
+        return Err(ContractError::AlreadyReported);
+    }
+    REPORTED.save(deps.storage, (id, &a.payee, a.seq), &())?;
+
+    let last = LEDGER
+        .may_load(deps.storage, (id, &a.payee))?
+        .unwrap_or_default();
+    let highest = a.cumulative.max(b.cumulative);
+    let allowance = allowance_of(&p, &a.payee);
+    let unpaid = highest.saturating_sub(last.settled_cumulative);
+    // What the agent owes the payee for the calls up to this seq, as settle would count it.
+    let owed = match allowance {
+        Some(_) => capped(
+            unpaid,
+            a.seq.saturating_sub(last.settled_seq),
+            p.per_call_cap,
+        ),
+        None => Uint128::zero(),
+    };
+    let bond_before = p.bond;
+    // Read before this report's own strike, so the report that causes a freeze still pays.
+    let payable = did_record(deps.as_ref(), &p.owner_did)?.frozen_at.is_none();
+    let slash = if payable {
+        owed.min(allowance.unwrap_or_default()).min(bond_before)
+    } else {
+        Uint128::zero()
+    };
+    // The reward is paid once per passport and only for a listed payee, so the holder of a
+    // stolen key cannot collect the bond by reporting its own equivocations.
+    let reward = if payable && allowance.is_some() && !p.reward_paid {
+        bond_before
+            .multiply_ratio(REPORTER_REWARD_PERCENT, 100u128)
+            .min(bond_before - slash)
+    } else {
+        Uint128::zero()
+    };
+    if !reward.is_zero() {
+        p.reward_paid = true;
+    }
+    LEDGER.save(
+        deps.storage,
+        (id, &a.payee),
+        &PayeeLedger {
+            settled_cumulative: highest.max(last.settled_cumulative),
+            settled_seq: a.seq.max(last.settled_seq),
+        },
+    )?;
+
+    let mut out = Outcome::new();
+    out.strike(&mut deps, env.block.time, &p, "equivocation")?;
+    out.slash(&mut p, &a.payee, slash)?;
+    out.slash(&mut p, &info.sender, reward)?;
+    out.frozen(&deps, &p)?;
+    PASSPORTS.save(deps.storage, id, &p)?;
+    Ok(out
+        .into_response("report_equivocation", &config.denom)
+        .add_attribute("passport_id", id.to_string()))
 }
 
 // ---------------- query ----------------

@@ -9,7 +9,8 @@
     "deploy": "node passport.mjs deploy",
     "basics": "node passport.mjs basics",
     "selftest": "node passport.mjs selftest",
-    "scenarios": "node passport.mjs scenarios"
+    "scenarios": "node passport.mjs scenarios",
+    "cleanup": "node passport.mjs cleanup"
   },
   "dependencies": {
     "@cosmjs/crypto": "0.32.4",

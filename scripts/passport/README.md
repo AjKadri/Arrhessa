@@ -86,6 +86,26 @@ Exit code 0 is a pass, 1 a fail. Clear the variables afterwards with
 The spec file is read from the repo's `spec\scenarios.json`, or from `origin/spec` when this
 branch doesn't have it; `ARRHESSA_SCENARIOS` points at another copy.
 
+### Dropped connections and getting MEC back
+
+If the link to the testnet node drops, the script waits and tries again (up to 12 times, waiting
+up to 30 seconds between tries) and prints `connection problem ...; trying again`. A transaction
+is signed once and resent by its hash, so a retry never pays twice. The run record is saved after
+every step, so a run that stops still leaves `runs\scenarios-<time>.json` with
+`"result": "STOPPED"` and the hashes it got.
+
+When a run stops early, its passports still hold MEC. To get it back:
+
+```powershell
+npm run cleanup
+```
+
+`cleanup` finds every contract of the code id in `deployment.json`, revokes each passport of
+yours that still holds MEC, withdraws once the 10-minute grace period is over (so it can take
+10 to 15 minutes), and sends what is left in the payee addresses (#10 onwards) back to the
+owner. It saves `runs\cleanup-<time>.json` and prints the owner's balance before and after. It is
+safe to run again: a second run finds nothing to do.
+
 ## Build notes
 
 Same rules as Gate 0: Rust 1.81 and `wasm-opt -Oz --signext-lowering`, because ME Hub's wasmd 0.43

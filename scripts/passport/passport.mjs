@@ -6,6 +6,9 @@
 //   node passport.mjs basics    checks create, deposit, caps, payees, revoke and withdraw on the deployed
 //                               contract and writes a run record to runs/ (takes about 11 minutes,
 //                               because withdraw only opens 10 minutes after revoke)
+//   node passport.mjs selftest  checks this script's IOU signing against spec/vectors.json
+//   node passport.mjs scenarios runs all of spec/scenarios.json on testnet, one fresh contract each, and
+//                               writes a run record with every tx hash to runs/ (about 25 minutes)
 //
 // Config comes from the repo's .env (CHAIN_ID, RPC_URL, REST_URL, DENOM, BECH32_PREFIX, GAS_PRICE,
 // MIN_KYC_LEVEL), falling back to the testnet endpoints in AGENTS.md. Your key is the same mnemonic
@@ -23,6 +26,10 @@ import { fileURLToPath } from "node:url";
 import { DirectSecp256k1HdWallet, makeCosmoshubPath } from "@cosmjs/proto-signing";
 import { GasPrice } from "@cosmjs/stargate";
 import { CosmWasmClient, SigningCosmWasmClient } from "@cosmjs/cosmwasm-stargate";
+import { Secp256k1, sha256 } from "@cosmjs/crypto";
+import { toUtf8 } from "@cosmjs/encoding";
+import { MsgExecuteContract, MsgInstantiateContract } from "cosmjs-types/cosmwasm/wasm/v1/tx.js";
+import { execFileSync } from "node:child_process";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "../..");
@@ -336,7 +343,435 @@ async function cmdBasics() {
   if (!pass) process.exitCode = 1;
 }
 
-const commands = { address: cmdAddress, deploy: cmdDeploy, basics: cmdBasics };
+// ---------------- spec scenarios on testnet ----------------
+//
+// `scenarios` runs every scenario of spec/scenarios.json on ME testnet, each against its own fresh
+// contract instantiated from the code in deployment.json, and checks every step's events, every
+// expected error and the final passport, wallets and contract balance. Then it revokes and
+// withdraws what is left and sends the payees' MEC back to the owner.
+//
+// Who is who: ada is the owner (#0, the account with the ME ID). Each scenario gets its own
+// summarise, translate, stranger and reporter accounts (#10 and up), funded with a little MEC for
+// gas, so wallet checks don't mix between scenarios. The agent is the spec's public test key: it
+// only signs IOUs and never holds funds.
+//
+// Steps of different scenarios are interleaved, one transaction at a time, so the 10-minute
+// waits overlap. A step the scenario expects to fail is simulated, not broadcast: it costs no
+// gas and changes nothing, and its error is recorded.
+
+const SCENARIO_ACCOUNT_BASE = 10;
+const GRACE = 600; // the contract's grace period after revoke or freeze, in seconds
+const MIN_FEE = 10_000n;
+const GAS_PER_SENDER_TX = 100_000n; // umec of gas money per transaction a scenario account sends
+const AMOUNT_KEYS = new Set([
+  "funds", "budget", "bond", "per_call_cap", "daily_cap", "allowance", "cumulative_amount", "paid",
+  "budget_remaining", "amount", "bond_remaining", "spent_today", "contract_balance",
+]);
+
+function specFile(envName, rel) {
+  const fromEnv = process.env[envName];
+  if (fromEnv) return JSON.parse(fs.readFileSync(fromEnv, "utf8"));
+  const local = path.join(ROOT, rel);
+  if (fs.existsSync(local)) return JSON.parse(fs.readFileSync(local, "utf8"));
+  try {
+    execFileSync("git", ["fetch", "-q", "origin", "spec"], { cwd: ROOT, stdio: "ignore" });
+  } catch {
+    // offline: try what we have
+  }
+  try {
+    return JSON.parse(execFileSync("git", ["show", `origin/spec:${rel}`], { cwd: ROOT, encoding: "utf8", maxBuffer: 1 << 24 }));
+  } catch {
+    throw new Error(`can't find ${rel}: merge the spec branch, or set ${envName} to a copy`);
+  }
+}
+
+// spec/iou.md: the bytes the agent signs.
+function iouBytes({ chainId, contract, passportId, payee, cumulative, seq }) {
+  const str = (s) => {
+    const b = Buffer.from(s, "utf8");
+    if (b.length > 0xffff) throw new Error("IOU string too long");
+    const len = Buffer.alloc(2);
+    len.writeUInt16BE(b.length);
+    return Buffer.concat([len, b]);
+  };
+  const u = (v, bytes) => Buffer.from(BigInt(v).toString(16).padStart(bytes * 2, "0"), "hex");
+  return Buffer.concat([Buffer.from("ARRHESSA-IOU-v1"), str(chainId), str(contract), u(passportId, 8), str(payee), u(cumulative, 16), u(seq, 8)]);
+}
+
+async function signIou(privkey, fields) {
+  const sig = await Secp256k1.createSignature(sha256(iouBytes(fields)), privkey);
+  return Buffer.concat([sig.r(32), sig.s(32)]); // CosmJS signs low-S
+}
+
+// Checks this script's IOU signing against spec/vectors.json before anything touches the chain.
+async function iouSelftest() {
+  const vectors = specFile("ARRHESSA_VECTORS", "spec/vectors.json");
+  let n = 0;
+  for (const c of vectors.cases.filter((c) => c.valid && c.signature_hex)) {
+    const i = c.inputs;
+    const fields = { chainId: i.chain_id, contract: i.contract, passportId: i.passport_id, payee: i.payee, cumulative: i.cumulative_amount, seq: i.seq };
+    if (iouBytes(fields).toString("hex") !== c.encoded_hex) throw new Error(`IOU encoding differs from spec vector ${c.name}`);
+    const sig = await signIou(Buffer.from(c.test_private_key_hex, "hex"), fields);
+    if (sig.toString("hex") !== c.signature_hex) throw new Error(`IOU signature differs from spec vector ${c.name}`);
+    n++;
+  }
+  if (n === 0) throw new Error("spec/vectors.json has no valid cases with a signature");
+  return n;
+}
+
+async function cmdSelftest() {
+  console.log(`IOU signing matches ${await iouSelftest()} spec vectors`);
+}
+
+/** Divides every amount in a scenario by `scale`, refusing any that don't divide exactly. */
+function scaled(v, scale, key = "") {
+  if (scale === 1n) return v;
+  if (Array.isArray(v)) return v.map((x) => scaled(x, scale, key));
+  // Every value inside "wallets" and "initial_wallets" is an amount, whatever its key.
+  const inner = (k) => (key === "wallet" || k === "wallets" || k === "initial_wallets" ? "wallet" : k);
+  if (v && typeof v === "object") return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, scaled(x, scale, inner(k))]));
+  if (typeof v === "string" && (AMOUNT_KEYS.has(key) || key === "wallet") && /^\d+$/.test(v)) {
+    if (BigInt(v) % scale !== 0n) throw new Error(`amount ${v} (${key}) doesn't divide by SCALE=${scale}`);
+    return (BigInt(v) / scale).toString();
+  }
+  return v;
+}
+
+function customEvents(tx) {
+  return tx.events
+    .filter((e) => e.type.startsWith("wasm-"))
+    .map((e) => ({
+      type: e.type.slice(5),
+      attributes: Object.fromEntries(e.attributes.filter((a) => a.key !== "_contract_address" && a.key !== "msg_index").map((a) => [a.key, a.value])),
+    }));
+}
+
+const sameEvents = (a, b) => JSON.stringify(a.map(sortAttrs)) === JSON.stringify(b.map(sortAttrs));
+const sortAttrs = (e) => ({ type: e.type, attributes: Object.fromEntries(Object.entries(e.attributes).sort(([x], [y]) => (x < y ? -1 : 1))) });
+
+async function cmdScenarios() {
+  if (!fs.existsSync(DEPLOYMENT)) throw new Error("no deployment.json: run `npm run build` and `npm run deploy` first");
+  const dep = JSON.parse(fs.readFileSync(DEPLOYMENT, "utf8"));
+  const scale = BigInt(process.env.SCALE || "1");
+  const only = process.env.ONLY ? new Set(process.env.ONLY.split(",")) : null;
+  const file = specFile("ARRHESSA_SCENARIOS", "spec/scenarios.json");
+  const scenarios = file.scenarios.filter((s) => !only || only.has(s.name)).map((s) => scaled(s, scale));
+  if (scenarios.length === 0) throw new Error(`no scenario matches ONLY=${process.env.ONLY}`);
+  const agentKey = Buffer.from(file.test_agent_private_key_hex, "hex");
+  const agentPubkey = (await Secp256k1.makeKeypair(agentKey)).pubkey;
+  const agentPubkeyB64 = b64(Secp256k1.compressPubkey(agentPubkey));
+  console.log(`IOU signing matches ${await iouSelftest()} spec vectors`);
+
+  await resolveNet();
+  const gasPrice = GasPrice.fromString(NET.gasPrice);
+  const hdPaths = [0];
+  scenarios.forEach((_, k) => [0, 1, 2, 3].forEach((j) => hdPaths.push(SCENARIO_ACCOUNT_BASE + 4 * k + j)));
+  const wallet = await DirectSecp256k1HdWallet.fromMnemonic(readMnemonic(), { prefix: NET.prefix, hdPaths: hdPaths.map((i) => makeCosmoshubPath(i)) });
+  const accs = await wallet.getAccounts();
+  const ada = accs[0].address;
+  const client = await SigningCosmWasmClient.connectWithSigner(NET.rpc, wallet);
+  const reader = await CosmWasmClient.connect(NET.rpc);
+  const balance = async (a) => BigInt((await client.getBalance(a, NET.denom)).amount);
+  if (file.config?.chain_id && file.config.chain_id !== NET.chainId) {
+    console.log(`note: the scenarios name ${file.config.chain_id}; running on ${NET.chainId}`);
+  }
+
+  const me = await restMeId(ada);
+  if (!me.found) throw new Error("the owner wallet has no ME ID: get one from the faucet's Testnet ME ID tab first");
+
+  // The daily cap counts per UTC day, so the run must not cross midnight UTC.
+  const startTime = await blockTime(reader);
+  const toMidnight = 86_400 - (startTime % 86_400);
+  if (toMidnight < 45 * 60) {
+    throw new Error(`it is ${Math.floor(toMidnight / 60)} minutes to midnight UTC on chain; the daily caps need the run inside one UTC day. Start after 00:00 UTC.`);
+  }
+
+  // Every transaction gets an explicit fee: the gas the chain simulates, with headroom.
+  const feeFor = (gas) => {
+    const g = BigInt(Math.ceil(gas * 1.4));
+    let amount = BigInt(Math.ceil(Number(g) * gasPrice.amount.toFloatApproximation()));
+    if (amount < MIN_FEE) amount = MIN_FEE;
+    return { gas: g.toString(), amount: [{ denom: NET.denom, amount: amount.toString() }] };
+  };
+  const feesPaid = new Map();
+  const executeMsg = (sender, contract, msg, funds) => ({
+    typeUrl: "/cosmwasm.wasm.v1.MsgExecuteContract",
+    value: MsgExecuteContract.fromPartial({ sender, contract, msg: toUtf8(JSON.stringify(msg)), funds: funds ? [{ denom: NET.denom, amount: funds }] : [] }),
+  });
+  const simulate = async (sender, msgs) => client.simulate(sender, msgs, "");
+  const broadcast = async (sender, msgs) => {
+    const fee = feeFor(await simulate(sender, msgs));
+    const tx = await client.signAndBroadcast(sender, msgs, fee, "");
+    if (tx.code !== 0) throw new Error(`tx ${tx.transactionHash} failed: ${tx.rawLog}`);
+    feesPaid.set(sender, (feesPaid.get(sender) ?? 0n) + BigInt(fee.amount[0].amount));
+    const t = Math.floor(new Date((await reader.getBlock(tx.height)).header.time).getTime() / 1000);
+    return { tx, time: t };
+  };
+
+  // Plan the run.
+  const runs = scenarios.map((s, k) => {
+    const names = { ada, summarise: accs[1 + 4 * k].address, translate: accs[2 + 4 * k].address, stranger: accs[3 + 4 * k].address, reporter: accs[4 + 4 * k].address };
+    let v = 0;
+    const steps = s.steps.map((st) => {
+      if (st.advance_seconds !== undefined) {
+        v += st.advance_seconds;
+        return null;
+      }
+      return { ...st, v };
+    }).filter(Boolean);
+    return { s, k, names, steps, next: 0, done: [], log: [], failures: [], contract: null, before: {}, ok: true };
+  });
+  const needAda = runs.reduce((sum, r) => sum + r.steps.filter((st) => !st.expect_error && st.execute.sender === "ada").reduce((a, st) => a + BigInt(st.execute.funds ?? "0"), 0n), 0n);
+  const gasMoney = new Map();
+  for (const r of runs) {
+    for (const st of r.steps) {
+      const who = st.execute.sender;
+      if (who === "ada") continue;
+      const a = r.names[who];
+      gasMoney.set(a, (gasMoney.get(a) ?? GAS_PER_SENDER_TX) + (st.expect_error ? 0n : GAS_PER_SENDER_TX));
+    }
+  }
+  const gasTotal = [...gasMoney.values()].reduce((a, b) => a + b, 0n);
+  const adaStart = await balance(ada);
+  const mec = (u) => `${(Number(u) / 1e8).toFixed(4)} MEC`;
+  console.log(`chain ${NET.chainId}, code ${dep.codeId}, owner ${ada} (ME ID ${me.did})`);
+  console.log(`${runs.length} scenarios${scale === 1n ? "" : `, amounts divided by ${scale}`}`);
+  console.log(`owner balance ${mec(adaStart)}; the run locks up to ${mec(needAda)} in passports and sends ${mec(gasTotal)} of gas money to scenario accounts (both come back at the end)`);
+  if (adaStart < needAda + gasTotal + 5_000_000n) {
+    throw new Error(`not enough MEC: get more from the faucet, or run with SCALE=10 (or 100) to divide every amount`);
+  }
+
+  // Fund the scenario accounts' gas in one transaction.
+  if (gasMoney.size) {
+    const sends = [...gasMoney].map(([to, amount]) => ({
+      typeUrl: "/cosmos.bank.v1beta1.MsgSend",
+      value: { fromAddress: ada, toAddress: to, amount: [{ denom: NET.denom, amount: amount.toString() }] },
+    }));
+    const { tx } = await broadcast(ada, sends);
+    console.log(`funded ${gasMoney.size} scenario accounts for gas, tx ${tx.transactionHash}`);
+  }
+
+  // A fresh contract per scenario.
+  for (const r of runs) {
+    const inst = {
+      typeUrl: "/cosmwasm.wasm.v1.MsgInstantiateContract",
+      value: MsgInstantiateContract.fromPartial({ sender: ada, admin: ada, codeId: BigInt(dep.codeId), label: `arrhessa scenario ${r.s.name}`, msg: toUtf8(JSON.stringify({ denom: NET.denom, min_kyc_level: null })), funds: [] }),
+    };
+    const { tx } = await broadcast(ada, [inst]);
+    r.contract = tx.events.find((e) => e.type === "instantiate")?.attributes.find((a) => a.key === "_contract_address")?.value;
+    if (!r.contract) throw new Error(`no contract address in ${tx.transactionHash}`);
+    r.instantiateTx = tx.transactionHash;
+    for (const [n, a] of Object.entries(r.names)) if (n !== "ada") r.before[n] = await balance(a);
+    r.feesBefore = new Map(Object.entries(r.names).map(([n, a]) => [n, feesPaid.get(a) ?? 0n]));
+    console.log(`${r.s.name}: contract ${r.contract}`);
+  }
+
+  const subst = (r, v) => {
+    if (v === "$agent_pubkey") return agentPubkeyB64;
+    if (v === "did:test:ada") return me.did;
+    if (typeof v === "string") return r.names[v] ?? v;
+    if (Array.isArray(v)) return v.map((x) => subst(r, x));
+    if (v && typeof v === "object") return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, subst(r, x)]));
+    return v;
+  };
+  const signed = async (r, iou) => ({
+    ...iou,
+    signature: b64(await signIou(agentKey, { chainId: NET.chainId, contract: r.contract, passportId: iou.passport_id, payee: iou.payee, cumulative: iou.cumulative_amount, seq: iou.seq })),
+  });
+
+  // Only a revoke or a freeze starts a grace period. When a step may run: for every grace start
+  // of its scenario more than 600 virtual seconds back, more than 600 real seconds must have
+  // passed too. Returns the block time to wait for.
+  const graces = (r) => r.done.filter((d) => d.grace);
+  const readyAt = (r, st) => Math.max(0, ...graces(r).filter((d) => st.v - d.v > GRACE).map((d) => d.time + GRACE + 1));
+  // And no grace start within 600 virtual seconds may be more than 600 real seconds back.
+  const tooLate = (r, st, now) => graces(r).some((d) => st.v - d.v <= GRACE && now > d.time + GRACE);
+
+  const runStep = async (r, st, now) => {
+    const n = r.next + 1;
+    const label = `${r.s.name} step ${n}`;
+    const sender = r.names[st.execute.sender];
+    let msg = subst(r, st.execute.msg);
+    if (msg.settle) msg = { settle: { iou: await signed(r, msg.settle.iou) } };
+    if (msg.report_equivocation) {
+      msg = { report_equivocation: { first: await signed(r, msg.report_equivocation.first), second: await signed(r, msg.report_equivocation.second) } };
+    }
+    const kind = Object.keys(msg)[0];
+    const entry = { step: n, sender: st.execute.sender, msg: kind };
+    if (tooLate(r, st, now)) {
+      r.failures.push(`${label}: the chain took too long, so a grace period ended before this step; rerun this scenario with ONLY=${r.s.name}`);
+    }
+    if (st.expect_error) {
+      try {
+        await simulate(sender, [executeMsg(sender, r.contract, msg, st.execute.funds)]);
+        r.failures.push(`${label} (${kind}): expected an error, but it would succeed`);
+        entry.result = "FAIL: no error";
+      } catch (e) {
+        const text = String(e.message ?? e);
+        // Only the contract refusing counts; a network or account error proves nothing.
+        const why = text.match(/message index: \d+: (.*?): execute wasm contract failed/s);
+        if (why) {
+          entry.result = "refused as expected";
+          entry.error = why[1].slice(0, 200);
+        } else {
+          r.failures.push(`${label} (${kind}): could not check the expected error: ${text.slice(0, 200)}`);
+          entry.result = "FAIL: unexpected error";
+        }
+      }
+      r.done.push({ v: st.v, time: now });
+    } else {
+      try {
+        const { tx, time } = await broadcast(sender, [executeMsg(sender, r.contract, msg, st.execute.funds)]);
+        const got = customEvents(tx);
+        const want = subst(r, st.expect_events ?? []);
+        entry.tx = tx.transactionHash;
+        entry.events = got;
+        if (!sameEvents(got, want)) {
+          r.failures.push(`${label} (${kind}): events differ\n    got  ${JSON.stringify(got)}\n    want ${JSON.stringify(want)}`);
+          entry.result = "FAIL: events differ";
+        } else entry.result = "ok";
+        if (kind === "create_passport") {
+          const id = tx.events.find((e) => e.type === "wasm")?.attributes.find((a) => a.key === "passport_id")?.value;
+          if (id !== "1") r.failures.push(`${label}: passport id ${id}, the scenarios need 1`);
+        }
+        r.done.push({ v: st.v, time, grace: kind === "revoke" || got.some((e) => e.type === "frozen") });
+      } catch (e) {
+        r.failures.push(`${label} (${kind}): failed: ${String(e.message ?? e).slice(0, 300)}`);
+        entry.result = "FAIL: error";
+        r.done.push({ v: st.v, time: now });
+      }
+    }
+    r.log.push(entry);
+    console.log(`${entry.result === "ok" || entry.result === "refused as expected" ? "ok  " : "FAIL"}  ${label}: ${st.execute.sender} ${kind}${entry.tx ? ` ${entry.tx}` : ""}${entry.error ? ` (${entry.error})` : ""}`);
+    r.next++;
+  };
+
+  // Interleave the scenarios, one transaction at a time.
+  for (;;) {
+    const pending = runs.filter((r) => r.next < r.steps.length);
+    if (pending.length === 0) break;
+    const now = await blockTime(reader);
+    const ready = pending.find((r) => readyAt(r, r.steps[r.next]) <= now);
+    if (ready) {
+      await runStep(ready, ready.steps[ready.next], now);
+      continue;
+    }
+    const wake = Math.min(...pending.map((r) => readyAt(r, r.steps[r.next])));
+    process.stdout.write(`  waiting for a grace period to end: ${wake - now}s left   \r`);
+    await sleep(Math.min(15_000, Math.max(3_000, (wake - now) * 1000)));
+  }
+
+  // Final checks, per scenario.
+  for (const r of runs) {
+    const fin = subst(r, r.s.expect_final);
+    const p = await reader.queryContractSmart(r.contract, { passport: { passport_id: "1" } });
+    const got = { status: p.status, budget_remaining: p.budget_remaining, bond: p.bond, spent_today: p.spent_today, strikes: p.strikes };
+    if (JSON.stringify(got) !== JSON.stringify(fin.passport)) r.failures.push(`${r.s.name}: final passport\n    got  ${JSON.stringify(got)}\n    want ${JSON.stringify(fin.passport)}`);
+    const wallets = {};
+    for (const [n, want] of Object.entries(fin.wallets)) {
+      if (n === "ada") continue; // shared by every scenario: checked once for the whole run below
+      const a = r.names[n];
+      const fees = (feesPaid.get(a) ?? 0n) - r.feesBefore.get(n);
+      const delta = (await balance(a)) - r.before[n] + fees;
+      const expected = BigInt(want) - BigInt(r.s.initial_wallets[n] ?? "0");
+      wallets[n] = { change: delta.toString(), expected: expected.toString() };
+      if (delta !== expected) r.failures.push(`${r.s.name}: ${n} received ${delta}, want ${expected}`);
+    }
+    const held = await balance(r.contract);
+    if (held.toString() !== fin.contract_balance) r.failures.push(`${r.s.name}: contract holds ${held}, want ${fin.contract_balance}`);
+    r.final = { passport: got, wallets, contract_balance: held.toString() };
+    r.ok = r.failures.length === 0;
+  }
+
+  // The owner is shared, so its balance is checked for the run as a whole: what the scenarios
+  // say ada pays in and gets back, plus the fees and gas money this script paid.
+  const adaExpected = runs.reduce((sum, r) => sum + BigInt(r.s.expect_final.wallets.ada) - BigInt(r.s.initial_wallets.ada ?? "0"), 0n);
+  const adaChange = (await balance(ada)) - adaStart + (feesPaid.get(ada) ?? 0n) + gasTotal;
+  const adaOk = adaChange === adaExpected;
+
+  const passed = runs.filter((r) => r.ok).length;
+  console.log("");
+  for (const r of runs) console.log(`${r.ok ? "PASS" : "FAIL"}  ${r.s.name}${r.ok ? "" : "\n  " + r.failures.join("\n  ")}`);
+  console.log(`${adaOk ? "PASS" : "FAIL"}  owner balance over the run: changed by ${adaChange} before fees, want ${adaExpected}`);
+  const pass = passed === runs.length && adaOk;
+  console.log(`\nSpec scenarios on ${NET.chainId}: ${pass ? "PASS" : "FAIL"} (${passed}/${runs.length})`);
+
+  fs.mkdirSync(RUNS, { recursive: true });
+  const out = path.join(RUNS, `scenarios-${new Date().toISOString().replace(/[:.]/g, "-")}.json`);
+  const record = {
+    run: "spec scenarios",
+    result: pass ? "PASS" : "FAIL",
+    chainId: NET.chainId,
+    codeId: dep.codeId,
+    wasmSha256: dep.wasmSha256,
+    owner: ada,
+    ownerDid: me.did,
+    scale: scale.toString(),
+    agentPubkey: agentPubkeyB64,
+    ownerBalanceCheck: { change: adaChange.toString(), expected: adaExpected.toString(), ok: adaOk },
+    scenarios: runs.map((r) => ({ name: r.s.name, result: r.ok ? "PASS" : "FAIL", contract: r.contract, instantiateTx: r.instantiateTx, accounts: r.names, steps: r.log, final: r.final, failures: r.failures })),
+    finishedAt: new Date().toISOString(),
+  };
+  const save = () => fs.writeFileSync(out, JSON.stringify(record, null, 2) + "\n");
+  save();
+  console.log(`saved ${path.relative(process.cwd(), out)}`);
+  if (!pass) process.exitCode = 1;
+
+  // Give the MEC back: revoke and withdraw every passport with money left, then sweep the
+  // scenario accounts back to the owner.
+  console.log("\ncleaning up: revoking and withdrawing what is left (one more 10-minute wait)...");
+  const left = [];
+  for (const r of runs) {
+    const p = await reader.queryContractSmart(r.contract, { passport: { passport_id: "1" } });
+    if (BigInt(p.budget_remaining) + BigInt(p.bond) === 0n) continue;
+    if (p.status !== "revoked") {
+      try {
+        await broadcast(ada, [executeMsg(ada, r.contract, { revoke: { passport_id: "1" } })]);
+      } catch {
+        // already revoked (a frozen passport shows as frozen)
+      }
+    }
+    left.push(r);
+  }
+  const cleanup = [];
+  for (let tries = 0; left.length && tries < 120; tries++) {
+    for (const r of [...left]) {
+      try {
+        const { tx } = await broadcast(ada, [executeMsg(ada, r.contract, { withdraw: { passport_id: "1" } })]);
+        cleanup.push({ scenario: r.s.name, withdrawTx: tx.transactionHash });
+        left.splice(left.indexOf(r), 1);
+      } catch (e) {
+        if (!/withdraw opens/.test(String(e.message))) {
+          cleanup.push({ scenario: r.s.name, error: String(e.message).slice(0, 200) });
+          left.splice(left.indexOf(r), 1);
+        }
+      }
+    }
+    if (left.length) {
+      process.stdout.write(`  ${left.length} passports still in their grace period   \r`);
+      await sleep(15_000);
+    }
+  }
+  const sweepFee = { gas: "150000", amount: [{ denom: NET.denom, amount: "20000" }] };
+  for (const r of runs) {
+    for (const n of ["summarise", "translate", "stranger", "reporter"]) {
+      const a = r.names[n];
+      const bal = await balance(a);
+      if (bal <= 20_000n) continue;
+      try {
+        const tx = await client.sendTokens(a, ada, [{ denom: NET.denom, amount: (bal - 20_000n).toString() }], sweepFee);
+        if (tx.code === 0) cleanup.push({ swept: n, scenario: r.s.name, amount: (bal - 20_000n).toString() });
+      } catch (e) {
+        cleanup.push({ sweep_failed: n, scenario: r.s.name, error: String(e.message).slice(0, 200) });
+      }
+    }
+  }
+  record.cleanup = cleanup;
+  save();
+  console.log(`cleanup done; owner balance now ${mec(await balance(ada))}`);
+}
+
+const commands = { address: cmdAddress, deploy: cmdDeploy, basics: cmdBasics, selftest: cmdSelftest, scenarios: cmdScenarios };
 const cmd = commands[process.argv[2]];
 if (!cmd) {
   console.error(`usage: node passport.mjs <${Object.keys(commands).join("|")}>`);

@@ -4,7 +4,7 @@ Lane A, step 1 of the passport contract: the basics. `contracts/arrhessa-passpor
 passport (checked against the owner's ME ID, the way Gate 0 proved works), take deposits, change
 caps and the allowed payee list, revoke, and withdraw after the 10-minute grace period.
 The contract also has `settle` and `report_equivocation`, checked locally against all of
-spec/scenarios.json; running those scenarios on testnet comes next.
+spec/scenarios.json, and `npm run scenarios` runs those same 9 scenarios on testnet.
 
 ## Pass criteria
 
@@ -45,6 +45,46 @@ level (default: any active ME ID).
 
 Config comes from the repo root `.env`, falling back to the testnet endpoints in `AGENTS.md`, as
 in Gate 0.
+
+## Spec scenarios on testnet
+
+`npm run scenarios` runs all 9 scenarios in spec/scenarios.json against the deployed code and
+saves every transaction hash to `runs\scenarios-<time>.json`. For each scenario it:
+
+- instantiates a fresh contract, so every passport is id 1, as the scenarios expect;
+- uses your owner address as `ada` and four new addresses from your mnemonic (#10 onwards) as
+  `summarise`, `translate`, `stranger` and `reporter`, so no two scenarios share a payee;
+- signs each IOU with the spec's test agent key for this chain and contract;
+- sends each step and compares its `wasm-*` events with `expect_events`; a step with
+  `expect_error` is only simulated, and passes only if the contract itself refuses it;
+- at the end, compares the passport, every payee's balance change (gas added back) and the
+  contract's balance with `expect_final`. The owner's balance is checked once for the whole run.
+
+Steps after `advance_seconds: 601` wait for real time to pass the grace period, so a run takes
+about 25 minutes: one 10-minute wait inside the scenarios and one for the cleanup, which revokes
+and withdraws every passport and sends the payees' MEC back to the owner.
+
+At full size the run locks about 26 MEC at once, plus gas. With less MEC, divide every amount by
+10 or 100 (the checks still hold). Start after 00:00 UTC and not within 45 minutes of the next
+midnight UTC (1 AM Lagos time), because the daily caps count per UTC day.
+
+```powershell
+cd scripts\passport
+git pull
+npm ci
+npm run build      # the wasm now has settle and report_equivocation
+Copy-Item deployment.json deployment-basics.json   # keeps the record of the basics deploy
+npm run deploy     # new code id, overwrites deployment.json
+npm run selftest   # IOU signing matches the spec vectors; no chain, no wallet
+npm run scenarios  # or: $env:SCALE="10"; npm run scenarios
+```
+
+To rerun some scenarios only: `$env:ONLY="happy_path,equivocation_report"; npm run scenarios`.
+Exit code 0 is a pass, 1 a fail. Clear the variables afterwards with
+`Remove-Item Env:SCALE, Env:ONLY`.
+
+The spec file is read from the repo's `spec\scenarios.json`, or from `origin/spec` when this
+branch doesn't have it; `ARRHESSA_SCENARIOS` points at another copy.
 
 ## Build notes
 

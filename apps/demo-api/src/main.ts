@@ -1,6 +1,7 @@
 import { mkdirSync } from "node:fs";
 import { resolve } from "node:path";
 import { addressOf, contractInfo, httpContractClient, publicKeyOf } from "@arrhessa/core";
+import { chainContractClient, DEPLOYMENT, keyFromMnemonic } from "@arrhessa/chain";
 import { createSettler, fileLedger } from "@arrhessa/middleware";
 import { createDemoApi } from "./app.ts";
 import { callLog } from "./calls.ts";
@@ -14,24 +15,48 @@ function required(name: string): string {
   return value;
 }
 
-if ((env.CONTRACT_MODE ?? "mock") !== "mock") {
-  throw new Error("only CONTRACT_MODE=mock works until packages/chain exists");
-}
-const url = env.MOCK_URL ?? "http://localhost:8787";
-const data = resolve(env.DATA_DIR ?? ".data");
+const mode = env.CONTRACT_MODE ?? "chain";
+const data = resolve(env.DATA_DIR ?? `.data/${mode}`);
 mkdirSync(data, { recursive: true });
 
-const { chain_id, contract } = await contractInfo(url);
+/** The contract, and what an IOU for it is signed for. */
+async function connect() {
+  if (mode === "mock") {
+    const url = env.MOCK_URL ?? "http://localhost:8787";
+    const info = await contractInfo(url);
+    const relayer = addressOf(publicKeyOf(crypto.getRandomValues(new Uint8Array(32))));
+    return {
+      client: httpContractClient({ url, sender: relayer }),
+      chainId: info.chain_id,
+      contract: info.contract,
+    };
+  }
+  // Settling costs gas, so on chain the settler needs a funded key of its own.
+  const mnemonic = env.SETTLER_MNEMONIC || env.TOPUP_MNEMONIC;
+  if (!mnemonic) throw new Error("SETTLER_MNEMONIC is not set");
+  const contract = env.CONTRACT_ADDRESS || DEPLOYMENT.contract;
+  return {
+    client: chainContractClient({
+      privateKey: await keyFromMnemonic(mnemonic),
+      contract,
+      ...(env.RPC_URL && { rpc: env.RPC_URL }),
+    }),
+    chainId: DEPLOYMENT.chainId,
+    contract,
+  };
+}
+
+const { client, chainId, contract } = await connect();
 const payees = {
   summarise: required("SUMMARISE_PAYEE"),
   translate: required("TRANSLATE_PAYEE"),
 };
-const relayer = addressOf(publicKeyOf(crypto.getRandomValues(new Uint8Array(32))));
-const client = httpContractClient({ url, sender: relayer });
 const ledger = fileLedger(resolve(data, "ledger.json"));
 const settler = createSettler({
   client,
   ledger,
+  onSettle: (entry, events) =>
+    console.log(`settled ${entry.payee} seq ${entry.seq}: ${events.map((e) => e.type).join(", ")}`),
   onError: (error, entry) => console.error(`settling ${entry.payee} failed:`, error),
 });
 settler.start();
@@ -39,7 +64,7 @@ settler.start();
 const port = Number(env.API_PORT ?? 8788);
 createDemoApi({
   client,
-  chainId: chain_id,
+  chainId,
   contract,
   ledger,
   settler,

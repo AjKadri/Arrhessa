@@ -1,15 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
-import {
-  formatMec,
-  httpContractClient,
-  parseMec,
-  publicKeyOf,
-  type ExecuteMsg,
-  type Passport,
-} from "@arrhessa/core";
-import { API_URL, MOCK_URL, SIMULATED } from "../../lib/config.ts";
+import { formatMec, parseMec, publicKeyOf, type ExecuteMsg, type Passport } from "@arrhessa/core";
+import { API_URL, SIMULATED } from "../../lib/config.ts";
+import { contractClient } from "../../lib/contract.ts";
 import { save } from "../../lib/db.ts";
 import { FeedList } from "../../lib/feed.tsx";
 import type { Wallet } from "../../lib/wallet.ts";
@@ -18,10 +12,7 @@ import { TryCall, type Api } from "./try-call.tsx";
 const toBase64 = (bytes: Uint8Array) => btoa(String.fromCharCode(...bytes));
 
 export function Passports({ wallet, did }: { wallet: Wallet; did: string }) {
-  const client = useMemo(() => {
-    // packages/chain takes this place at integration.
-    return httpContractClient({ url: MOCK_URL, privateKey: wallet.privateKey });
-  }, [wallet]);
+  const client = useMemo(() => contractClient(wallet.privateKey), [wallet]);
   const [passports, setPassports] = useState<Passport[]>();
   const [apis, setApis] = useState<Api[]>();
   const [status, setStatus] = useState("");
@@ -40,7 +31,7 @@ export function Passports({ wallet, did }: { wallet: Wallet; did: string }) {
     const check = () => {
       refresh().then(
         () => setProblem(""),
-        () => setProblem("Contract service unreachable. Trying again."),
+        () => setProblem("Chain unreachable. Trying again."),
       );
       fetch(`${API_URL}/apis`)
         .then((r) => r.json())

@@ -1,9 +1,10 @@
 "use client";
 
 import { useRef, useState, type FormEvent } from "react";
-import { httpContractClient, type Passport } from "@arrhessa/core";
+import type { Passport } from "@arrhessa/core";
 import { agentPassport, arrhessaFetch, indexedDbStore } from "@arrhessa/sdk";
-import { API_URL, MOCK_URL } from "../../lib/config.ts";
+import { API_URL } from "../../lib/config.ts";
+import { contractClient, contractIds } from "../../lib/contract.ts";
 import { load } from "../../lib/db.ts";
 
 export interface Api {
@@ -34,8 +35,6 @@ export function TryCall({ passport, apis }: { passport: Passport; apis: Api[] })
       const api = allowed.find((a) => a.path === form.get("api"))!;
       const agentKey = await load<Uint8Array>(`agent-key ${passport.agent_pubkey}`);
       if (!agentKey) throw new Error("This passport's agent key is not in this browser.");
-      const client = httpContractClient({ url: MOCK_URL });
-      const info = await (await fetch(`${MOCK_URL}/info`)).json();
       const response = await arrhessaFetch(
         `${API_URL}${api.path}`,
         {
@@ -44,10 +43,11 @@ export function TryCall({ passport, apis }: { passport: Passport; apis: Api[] })
           body: JSON.stringify({ text: form.get("text"), to: "French" }),
         },
         {
-          passport: await agentPassport(client, passport.passport_id, {
-            chainId: info.chain_id,
-            contract: info.contract,
-          }),
+          passport: await agentPassport(
+            contractClient(),
+            passport.passport_id,
+            await contractIds(),
+          ),
           agentKey,
           store,
         },

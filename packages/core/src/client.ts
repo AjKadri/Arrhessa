@@ -89,7 +89,7 @@ export type ContractEvent =
 /** A connection to the passport contract, bound to one sender. */
 export interface ContractClient {
   /** Rejects if the message fails, leaving state unchanged. A refused settle resolves. */
-  execute(msg: ExecuteMsg, funds?: bigint): Promise<{ events: ContractEvent[] }>;
+  execute(msg: ExecuteMsg, funds?: bigint): Promise<{ events: ContractEvent[]; txHash?: string }>;
   verify(passportId: string, payee: string): Promise<VerifyResponse>;
   passport(passportId: string): Promise<Passport>;
   passportByDid(did: string): Promise<PassportByDidResponse>;

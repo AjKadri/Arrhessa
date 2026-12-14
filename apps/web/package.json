@@ -11,6 +11,7 @@
     "topup:wallet": "node scripts/topup-wallet.ts"
   },
   "dependencies": {
+    "@arrhessa/chain": "workspace:*",
     "@arrhessa/core": "workspace:*",
     "@arrhessa/sdk": "workspace:*",
     "@cosmjs/crypto": "^0.39.0",

@@ -8,6 +8,7 @@
     "start": "node src/main.ts"
   },
   "dependencies": {
+    "@arrhessa/chain": "workspace:*",
     "@arrhessa/core": "workspace:*"
   },
   "devDependencies": {

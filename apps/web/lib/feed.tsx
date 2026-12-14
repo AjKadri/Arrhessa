@@ -2,7 +2,8 @@
 
 import { useEffect, useState } from "react";
 import { formatMec } from "@arrhessa/core";
-import { EXPLORER_TX_URL, INDEXER_URL } from "./config.ts";
+import { explorerTxUrl } from "@arrhessa/chain";
+import { INDEXER_URL } from "./config.ts";
 
 interface Item {
   time: number;
@@ -65,7 +66,9 @@ function describe({ type, attributes: a }: Item): string {
     case "call":
       return `Paid call, ${mec(a.amount)} IOU`;
     case "created":
-      return `Passport created: budget ${mec(a.budget)}, bond ${mec(a.bond)}`;
+      return a.budget
+        ? `Passport created: budget ${mec(a.budget)}, bond ${mec(a.bond)}`
+        : "Passport created";
     case "revoked":
       return "Passport revoked by its owner";
     case "settled":
@@ -105,10 +108,12 @@ export function FeedList({ passport, limit }: { passport?: string; limit?: numbe
                 <time>{new Date(item.time).toLocaleTimeString()}</time>
                 {item.source === "api" && " · reported by the API, not settled yet"}
                 {item.simulated && item.source === "contract" && " · simulated, no transaction"}
-                {item.txHash && EXPLORER_TX_URL && (
+                {item.txHash && (
                   <>
                     {" · "}
-                    <a href={`${EXPLORER_TX_URL}${item.txHash}`}>Explorer</a>
+                    <a href={explorerTxUrl(item.txHash)} target="_blank" rel="noopener">
+                      Explorer
+                    </a>
                   </>
                 )}
               </small>

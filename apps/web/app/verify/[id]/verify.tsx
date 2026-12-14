@@ -1,12 +1,13 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { ChainUnreachable, formatMec, httpContractClient, type Passport } from "@arrhessa/core";
-import { MOCK_URL, SIMULATED } from "../../../lib/config.ts";
+import { ChainUnreachable, formatMec, type Passport } from "@arrhessa/core";
+import { SIMULATED } from "../../../lib/config.ts";
+import { contractClient } from "../../../lib/contract.ts";
 import { FeedList } from "../../../lib/feed.tsx";
 
-// No key: anyone may read. packages/chain takes this place at integration.
-const client = httpContractClient({ url: MOCK_URL });
+// No key: anyone may read.
+const client = contractClient();
 
 export function Verify({ id }: { id: string }) {
   const [passport, setPassport] = useState<Passport>();
@@ -22,7 +23,7 @@ export function Verify({ id }: { id: string }) {
         (error) =>
           setProblem(
             error instanceof ChainUnreachable
-              ? "Contract service unreachable. Trying again."
+              ? "Chain unreachable. Trying again."
               : `There is no passport ${id}.`,
           ),
       );

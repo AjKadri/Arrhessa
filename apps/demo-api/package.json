@@ -6,7 +6,7 @@
   "exports": "./src/index.ts",
   "scripts": {
     "check:b3": "cd ../.. && vitest run apps/demo-api/test/b3.test.ts --reporter=verbose",
-    "start": "node --env-file-if-exists=../../.env --env-file-if-exists=../web/.env.local src/main.ts"
+    "start": "node --env-file-if-exists=../../.env src/main.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.19.0",

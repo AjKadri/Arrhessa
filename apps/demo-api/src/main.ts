@@ -32,12 +32,19 @@ async function connect() {
     };
   }
   // Settling costs gas, so on chain the settler needs a funded key of its own.
-  const mnemonic = env.SETTLER_MNEMONIC || env.TOPUP_MNEMONIC;
-  if (!mnemonic) throw new Error("SETTLER_MNEMONIC is not set");
+  // Its own wallet on purpose: it never falls back to the team wallet.
+  const mnemonic = env.SETTLER_MNEMONIC;
+  if (!mnemonic) {
+    throw new Error(
+      "SETTLER_MNEMONIC is not set. In chain mode the settler needs its own funded wallet to pay gas.",
+    );
+  }
   const contract = env.CONTRACT_ADDRESS || DEPLOYMENT.contract;
+  const privateKey = await keyFromMnemonic(mnemonic);
+  console.log(`settler pays gas from ${addressOf(publicKeyOf(privateKey))}`);
   return {
     client: chainContractClient({
-      privateKey: await keyFromMnemonic(mnemonic),
+      privateKey,
       contract,
       ...(env.RPC_URL && { rpc: env.RPC_URL }),
     }),

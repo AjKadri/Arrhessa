@@ -634,6 +634,60 @@
           "additionalProperties": false,
           "description": "A passport was frozen because of strikes. Emitted by the contract as `wasm-frozen`."
         },
+        "passport_created": {
+          "type": "object",
+          "properties": {
+            "passport_id": {
+              "type": "string"
+            },
+            "owner": {
+              "type": "string"
+            },
+            "owner_did": {
+              "type": "string"
+            },
+            "kyc_level": {
+              "type": "string"
+            },
+            "budget": {
+              "type": "string"
+            },
+            "bond": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "passport_id",
+            "owner",
+            "owner_did",
+            "kyc_level",
+            "budget",
+            "bond"
+          ],
+          "additionalProperties": false,
+          "description": "PROPOSED, not emitted by code 145. A passport was opened. Would be emitted as `wasm-passport_created`. Until then an indexer can read passport_id, owner and owner_did from the `wasm` event with action=create_passport."
+        },
+        "revoked": {
+          "type": "object",
+          "properties": {
+            "passport_id": {
+              "type": "string"
+            },
+            "owner": {
+              "type": "string"
+            },
+            "withdraw_after": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "passport_id",
+            "owner",
+            "withdraw_after"
+          ],
+          "additionalProperties": false,
+          "description": "PROPOSED, not emitted by code 145. The owner revoked a passport; withdraw_after is in seconds. Would be emitted as `wasm-revoked`. Until then: the `wasm` event with action=revoke."
+        },
         "withdrawn": {
           "type": "object",
           "properties": {

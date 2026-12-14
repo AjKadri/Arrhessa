@@ -34,6 +34,10 @@ The digest is the message hash itself. It is not hashed a second time. This matc
 
 High-S signatures are invalid. Signers must normalise to low-S and verifiers must reject high-S.
 
+Do not rely on the verification library for this: CosmWasm's `secp256k1_verify` (cosmwasm-crypto
+1.5.8) accepts high-S signatures. The contract and the middleware must each check `s <= n/2`
+before verifying.
+
 The verifier takes `chain_id` and `contract` from its own configuration, and the signature must verify against the agent key registered on the passport.
 
 ## `seq`

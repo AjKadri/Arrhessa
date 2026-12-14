@@ -627,12 +627,28 @@ async function cmdScenarios() {
     return { gas: g.toString(), amount: [{ denom: NET.denom, amount: amount.toString() }] };
   };
   const feesPaid = new Map();
+  // Money the chain itself pays our accounts inside a tx (a transfer event with no sender, or one
+  // from an address that is neither a scenario contract nor one of our accounts). It is not part of
+  // the scenarios, so the balance checks report it apart instead of counting it as the contract's.
+  const chainCredit = new Map();
+  const ours = new Set(accs.map((a) => a.address));
+  const known = new Set(ours); // our accounts and, once made, the scenario contracts
+  const creditsIn = (tx) => {
+    for (const e of tx.events ?? []) {
+      if (e.type !== "transfer") continue;
+      const a = Object.fromEntries(e.attributes.map((x) => [x.key, x.value]));
+      if (!ours.has(a.recipient) || (a.sender && known.has(a.sender))) continue;
+      const umec = String(a.amount ?? "").split(",").map((c) => c.trim().match(new RegExp(`^(\\d+)${NET.denom}$`))).filter(Boolean);
+      for (const m of umec) chainCredit.set(a.recipient, (chainCredit.get(a.recipient) ?? 0n) + BigInt(m[1]));
+    }
+  };
   const executeMsg = executeMsgOf;
   const simulate = async (sender, msgs) => retry(() => client.simulate(sender, msgs, ""), "simulate");
   const broadcast = async (sender, msgs, fixedFee) => {
     const fee = fixedFee ?? feeFor(await simulate(sender, msgs));
     const tx = await sendTx(client, sender, msgs, fee);
     feesPaid.set(sender, (feesPaid.get(sender) ?? 0n) + BigInt(fee.amount[0].amount));
+    if (tx.code === 0) creditsIn(tx);
     if (tx.code !== 0) throw new Error(`tx ${tx.transactionHash} failed: ${tx.rawLog}`);
     const t = Math.floor(new Date((await reader.getBlock(tx.height)).header.time).getTime() / 1000);
     return { tx, time: t };
@@ -710,9 +726,11 @@ async function cmdScenarios() {
     const { tx } = await broadcast(ada, [inst]);
     r.contract = tx.events.find((e) => e.type === "instantiate")?.attributes.find((a) => a.key === "_contract_address")?.value;
     if (!r.contract) throw new Error(`no contract address in ${tx.transactionHash}`);
+    known.add(r.contract);
     r.instantiateTx = tx.transactionHash;
     for (const [n, a] of Object.entries(r.names)) if (n !== "ada") r.before[n] = await balance(a);
     r.feesBefore = new Map(Object.entries(r.names).map(([n, a]) => [n, feesPaid.get(a) ?? 0n]));
+    r.creditBefore = new Map(Object.entries(r.names).map(([n, a]) => [n, chainCredit.get(a) ?? 0n]));
     console.log(`${r.s.name}: contract ${r.contract}`);
     save();
   }
@@ -833,9 +851,10 @@ async function cmdScenarios() {
       if (n === "ada") continue; // shared by every scenario: checked once for the whole run below
       const a = r.names[n];
       const fees = (feesPaid.get(a) ?? 0n) - r.feesBefore.get(n);
-      const delta = (await balance(a)) - r.before[n] + fees;
+      const credit = (chainCredit.get(a) ?? 0n) - r.creditBefore.get(n);
+      const delta = (await balance(a)) - r.before[n] + fees - credit;
       const expected = BigInt(want) - BigInt(r.s.initial_wallets[n] ?? "0");
-      wallets[n] = { change: delta.toString(), expected: expected.toString() };
+      wallets[n] = { change: delta.toString(), expected: expected.toString(), ...(credit ? { chainCredit: credit.toString() } : {}) };
       if (delta !== expected) r.failures.push(`${r.s.name}: ${n} received ${delta}, want ${expected}`);
     }
     const held = await balance(r.contract);
@@ -847,18 +866,20 @@ async function cmdScenarios() {
   // The owner is shared, so its balance is checked for the run as a whole: what the scenarios
   // say ada pays in and gets back, plus the fees and gas money this script paid.
   const adaExpected = runs.reduce((sum, r) => sum + BigInt(r.s.expect_final.wallets.ada) - BigInt(r.s.initial_wallets.ada ?? "0"), 0n);
-  const adaChange = (await balance(ada)) - adaStart + (feesPaid.get(ada) ?? 0n) + gasTotal;
+  const adaCredit = chainCredit.get(ada) ?? 0n;
+  const adaChange = (await balance(ada)) - adaStart + (feesPaid.get(ada) ?? 0n) + gasTotal - adaCredit;
   const adaOk = adaChange === adaExpected;
 
   const passed = runs.filter((r) => r.ok).length;
   console.log("");
   for (const r of runs) console.log(`${r.ok ? "PASS" : "FAIL"}  ${r.s.name}${r.ok ? "" : "\n  " + r.failures.join("\n  ")}`);
   console.log(`${adaOk ? "PASS" : "FAIL"}  owner balance over the run: changed by ${adaChange} before fees, want ${adaExpected}`);
+  if (adaCredit) console.log(`      (not counted: the chain itself paid the owner ${adaCredit} ${NET.denom} during the run, outside the contracts)`);
   const pass = passed === runs.length && adaOk;
   console.log(`\nSpec scenarios on ${NET.chainId}: ${pass ? "PASS" : "FAIL"} (${passed}/${runs.length})`);
 
   record.result = pass ? "PASS" : "FAIL";
-  record.ownerBalanceCheck = { change: adaChange.toString(), expected: adaExpected.toString(), ok: adaOk };
+  record.ownerBalanceCheck = { change: adaChange.toString(), expected: adaExpected.toString(), ok: adaOk, chainCredit: adaCredit.toString() };
   record.finishedAt = new Date().toISOString();
   save();
   console.log(`saved ${path.relative(process.cwd(), out)}`);

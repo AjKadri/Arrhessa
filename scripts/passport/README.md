@@ -59,6 +59,9 @@ saves every transaction hash to `runs\scenarios-<time>.json`. For each scenario 
   `expect_error` is only simulated, and passes only if the contract itself refuses it;
 - at the end, compares the passport, every payee's balance change (gas added back) and the
   contract's balance with `expect_final`. The owner's balance is checked once for the whole run.
+  ME Hub itself also pays the owner a little MEC inside some transactions (a transfer with no
+  sender, about 0.007 MEC over a run at SCALE=10). That isn't the contract's doing, so the check
+  leaves it out and prints it on its own line.
 
 Steps after `advance_seconds: 601` wait for real time to pass the grace period, so a run takes
 about 25 minutes: one 10-minute wait inside the scenarios and one for the cleanup, which revokes

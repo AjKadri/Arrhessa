@@ -15,7 +15,7 @@ export const PRICE = 1_000_000n;
 /** A mock chain with one passport: 1 MEC budget, 2 MEC bond, two allowed APIs. */
 export async function chain(allowance = "25000000") {
   const mock = new MockContract({ chainId, contract, startTime: 1_800_000_000 });
-  mock.register("ada", { did: "did:test:ada", kycLevel: "1" });
+  mock.register("ada", { did: "2612110000001", kycLevel: "1" });
   mock.fund("ada", 300_000_000n);
   await mock.as("ada").execute(
     {

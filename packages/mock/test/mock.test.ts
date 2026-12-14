@@ -51,7 +51,7 @@ const settle = async (seq: number, cumulative: number, payee = "api") =>
 
 beforeEach(async () => {
   mock = new MockContract({ chainId, contract, startTime: midnight - 10 });
-  mock.register("ada", { did: "did:test:ada", kycLevel: "1" });
+  mock.register("ada", { did: "2612110000001", kycLevel: "1" });
   mock.fund("ada", 10_000n);
   await run(create("150"), "ada", 1100n);
 });
@@ -104,7 +104,7 @@ describe("slashing", () => {
 
 describe("strikes follow the DID", () => {
   it("freezes every passport of the DID and blocks a new one from another wallet", async () => {
-    mock.register("ada2", { did: "did:test:ada", kycLevel: "1" });
+    mock.register("ada2", { did: "2612110000001", kycLevel: "1" });
     mock.fund("ada2", 5000n);
     await run(create(), "ada2", 1100n);
     await settle(1, 101);
@@ -212,6 +212,6 @@ describe("every message, response and event matches spec/contract-api.json", () 
     const client = mock.as("ada");
     check("VerifyResponse", await client.verify("1", "api"));
     check("PassportResponse", await client.passport("1"));
-    check("PassportByDidResponse", await client.passportByDid("did:test:ada"));
+    check("PassportByDidResponse", await client.passportByDid("2612110000001"));
   });
 });

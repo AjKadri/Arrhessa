@@ -1,0 +1,1496 @@
+{
+  "run": "spec scenarios",
+  "result": "FAIL",
+  "chainId": "mechain_400-1",
+  "codeId": 145,
+  "wasmSha256": "228b38ace036c7c6f31ded677055ead9cd04c069eee41e6bec0104ac0e5a5bb3",
+  "owner": "me1v3ycq8x7e8gu4gl763myqgqm0t7md6uhh59pmr",
+  "ownerDid": "2612116569891",
+  "scale": "10",
+  "agentPubkey": "A081W9y3zAr3KO88zrlhXZBoS7Wyyl+FmrDwtwQHWHGq",
+  "startedAt": "2026-12-13T22:04:43.818Z",
+  "scenarios": [
+    {
+      "name": "happy_path",
+      "result": "PASS",
+      "contract": "me176lkns3xnlrt57hr8cte8gaa0fyw3yepdqf4tg72q2n29rm5l6hqs83yk8",
+      "instantiateTx": "CBD52CC199413AD69F15231EFD8B33CA1019EA150F7A652A380406723E45F0AE",
+      "accounts": {
+        "ada": "me1v3ycq8x7e8gu4gl763myqgqm0t7md6uhh59pmr",
+        "summarise": "me1s79rqvp4eh8gdf9z9f2g0535hllumr9xt5sat6",
+        "translate": "me17tgej3m0znzr3ct664c3whsjkugps3zjy7thpx",
+        "stranger": "me1t0xvpk5grc60cpnzjm7f3qtvaak97j9y6w6lup",
+        "reporter": "me1d976plesshxtplutr5eaq2u7vl4xxtmj0cj5fm"
+      },
+      "steps": [
+        {
+          "step": 1,
+          "sender": "ada",
+          "msg": "create_passport",
+          "tx": "19432AC11D07D8EA5F7417209F4A5473C4FE63801E154F1AA12461F2B7B27A25",
+          "events": [],
+          "result": "ok"
+        },
+        {
+          "step": 2,
+          "sender": "summarise",
+          "msg": "settle",
+          "tx": "8AE8220C702502F1A35C6D3AD9503CDA91266BE39C85F9712742CBBE01215B69",
+          "events": [
+            {
+              "type": "settled",
+              "attributes": {
+                "passport_id": "1",
+                "payee": "me1s79rqvp4eh8gdf9z9f2g0535hllumr9xt5sat6",
+                "seq": "3",
+                "cumulative_amount": "300000",
+                "paid": "300000",
+                "budget_remaining": "9700000"
+              }
+            }
+          ],
+          "result": "ok"
+        },
+        {
+          "step": 3,
+          "sender": "translate",
+          "msg": "settle",
+          "tx": "12D5961CE0210788A3A00D65E28B6D79B74F93194B2EF2E89BCA1E8C2247CEBA",
+          "events": [
+            {
+              "type": "settled",
+              "attributes": {
+                "passport_id": "1",
+                "payee": "me17tgej3m0znzr3ct664c3whsjkugps3zjy7thpx",
+                "seq": "2",
+                "cumulative_amount": "200000",
+                "paid": "200000",
+                "budget_remaining": "9500000"
+              }
+            }
+          ],
+          "result": "ok"
+        },
+        {
+          "step": 4,
+          "sender": "summarise",
+          "msg": "settle",
+          "tx": "632CFA6D8F337673467192828ECD94D0B3005F54A5D2339A68794124D2BCE5F4",
+          "events": [],
+          "result": "ok"
+        },
+        {
+          "step": 5,
+          "sender": "summarise",
+          "msg": "settle",
+          "tx": "16E93FFF41D7E916B6FB20A924634DA855909BA05551B71F3E2D95418F61924D",
+          "events": [
+            {
+              "type": "settled",
+              "attributes": {
+                "passport_id": "1",
+                "payee": "me1s79rqvp4eh8gdf9z9f2g0535hllumr9xt5sat6",
+                "seq": "5",
+                "cumulative_amount": "500000",
+                "paid": "200000",
+                "budget_remaining": "9300000"
+              }
+            }
+          ],
+          "result": "ok"
+        }
+      ],
+      "final": {
+        "passport": {
+          "status": "active",
+          "budget_remaining": "9300000",
+          "bond": "20000000",
+          "spent_today": "700000",
+          "strikes": 0
+        },
+        "wallets": {
+          "summarise": {
+            "change": "500000",
+            "expected": "500000"
+          },
+          "translate": {
+            "change": "200000",
+            "expected": "200000"
+          },
+          "stranger": {
+            "change": "0",
+            "expected": "0"
+          },
+          "reporter": {
+            "change": "0",
+            "expected": "0"
+          }
+        },
+        "contract_balance": "29300000"
+      },
+      "failures": []
+    },
+    {
+      "name": "over_per_call_cap",
+      "result": "PASS",
+      "contract": "me1r63m6dekzdwezgelsm77dst5mpvmvnacs85cehdwlhuc89y4zujqxmn0kk",
+      "instantiateTx": "0F9093E19691DD8329498516150CA39FEE30066CCCA051467B96CF9ECA137DF9",
+      "accounts": {
+        "ada": "me1v3ycq8x7e8gu4gl763myqgqm0t7md6uhh59pmr",
+        "summarise": "me1c65xg4jde379nq6z72xjjqn5tmrhgstrhgv579",
+        "translate": "me14duz3wa0vlaxhdsr9trfav2v5eqyafk6w4t8sn",
+        "stranger": "me1lhullhvscskv523479qpsafpxhplz5wzv6m426",
+        "reporter": "me1dzvdafwctyz5ddww6ke9p49ate0890s8lv0c0z"
+      },
+      "steps": [
+        {
+          "step": 1,
+          "sender": "ada",
+          "msg": "create_passport",
+          "tx": "E1D9A56FEB0084A8ED675E400AEE9537AE8B5FFF914878820C8C6A81D6EDDA2C",
+          "events": [],
+          "result": "ok"
+        },
+        {
+          "step": 2,
+          "sender": "summarise",
+          "msg": "settle",
+          "tx": "7E875BB36FE7661FA5F2DBC278FD64C6F2C5B00401B5CDDEBEE846C4BAA0BE79",
+          "events": [
+            {
+              "type": "settled",
+              "attributes": {
+                "passport_id": "1",
+                "payee": "me1c65xg4jde379nq6z72xjjqn5tmrhgstrhgv579",
+                "seq": "1",
+                "cumulative_amount": "200000",
+                "paid": "100000",
+                "budget_remaining": "9900000"
+              }
+            },
+            {
+              "type": "refused",
+              "attributes": {
+                "passport_id": "1",
+                "payee": "me1c65xg4jde379nq6z72xjjqn5tmrhgstrhgv579",
+                "seq": "1",
+                "cumulative_amount": "200000",
+                "reason": "over_per_call_cap"
+              }
+            },
+            {
+              "type": "strike",
+              "attributes": {
+                "passport_id": "1",
+                "owner_did": "2612116569891",
+                "reason": "over_per_call_cap",
+                "strikes": "1"
+              }
+            }
+          ],
+          "result": "ok"
+        },
+        {
+          "step": 3,
+          "sender": "summarise",
+          "msg": "settle",
+          "tx": "9B2320C73105B5014DE63476F75135BAD0746A1037C913999E8A0E1449610ED6",
+          "events": [],
+          "result": "ok"
+        }
+      ],
+      "final": {
+        "passport": {
+          "status": "active",
+          "budget_remaining": "9900000",
+          "bond": "20000000",
+          "spent_today": "100000",
+          "strikes": 1
+        },
+        "wallets": {
+          "summarise": {
+            "change": "100000",
+            "expected": "100000"
+          },
+          "translate": {
+            "change": "0",
+            "expected": "0"
+          },
+          "stranger": {
+            "change": "0",
+            "expected": "0"
+          },
+          "reporter": {
+            "change": "0",
+            "expected": "0"
+          }
+        },
+        "contract_balance": "29900000"
+      },
+      "failures": []
+    },
+    {
+      "name": "spend_after_revoke",
+      "result": "PASS",
+      "contract": "me1gflp0x8p7n4u0eg757v6pgthmyjdsrw8f282tvzlhvkn837q3y9qv70a55",
+      "instantiateTx": "A010C32479D687150625058DD67C5470B37F1E0F56850BF008551F2A4FDE6C7E",
+      "accounts": {
+        "ada": "me1v3ycq8x7e8gu4gl763myqgqm0t7md6uhh59pmr",
+        "summarise": "me1t6nw2w8sdnzfjlxmyk2l9xg0ucj45nqd3u4vky",
+        "translate": "me1xyjfhfyc5dx9whsahk4kgk8sst9kn7dhwstf92",
+        "stranger": "me1wjuusarjlqmmc5yennh8jequpkld9epml43t5d",
+        "reporter": "me176uyene0glj3czqetc6h4ne0f3any0td3u9l3d"
+      },
+      "steps": [
+        {
+          "step": 1,
+          "sender": "ada",
+          "msg": "create_passport",
+          "tx": "0A469D4229C5C8731CFDEAF1851E90E557F7EB8814B3D7A593C62946788A4D9A",
+          "events": [],
+          "result": "ok"
+        },
+        {
+          "step": 2,
+          "sender": "ada",
+          "msg": "revoke",
+          "tx": "8779BB459F3634319F1B75E34F14A0F937D145450774B214FD19A54332AD94A5",
+          "events": [],
+          "result": "ok"
+        },
+        {
+          "step": 3,
+          "sender": "summarise",
+          "msg": "settle",
+          "tx": "60018D4AA1855B6EF8D3B0A961911679F5189BEA556982592A6590A790E5CE5F",
+          "events": [
+            {
+              "type": "settled",
+              "attributes": {
+                "passport_id": "1",
+                "payee": "me1t6nw2w8sdnzfjlxmyk2l9xg0ucj45nqd3u4vky",
+                "seq": "2",
+                "cumulative_amount": "200000",
+                "paid": "200000",
+                "budget_remaining": "9800000"
+              }
+            }
+          ],
+          "result": "ok"
+        },
+        {
+          "step": 4,
+          "sender": "translate",
+          "msg": "settle",
+          "tx": "F4EE69C1132039829985F4EA08A738C5D49B1CE7839EF74E82D3F09D9A5F4EC5",
+          "events": [
+            {
+              "type": "refused",
+              "attributes": {
+                "passport_id": "1",
+                "payee": "me1xyjfhfyc5dx9whsahk4kgk8sst9kn7dhwstf92",
+                "seq": "1",
+                "cumulative_amount": "100000",
+                "reason": "revoked"
+              }
+            }
+          ],
+          "result": "ok"
+        }
+      ],
+      "final": {
+        "passport": {
+          "status": "revoked",
+          "budget_remaining": "9800000",
+          "bond": "20000000",
+          "spent_today": "200000",
+          "strikes": 0
+        },
+        "wallets": {
+          "summarise": {
+            "change": "200000",
+            "expected": "200000"
+          },
+          "translate": {
+            "change": "0",
+            "expected": "0"
+          },
+          "stranger": {
+            "change": "0",
+            "expected": "0"
+          },
+          "reporter": {
+            "change": "0",
+            "expected": "0"
+          }
+        },
+        "contract_balance": "29800000"
+      },
+      "failures": []
+    },
+    {
+      "name": "vault_short_two_payees",
+      "result": "PASS",
+      "contract": "me1kp5wdxgt2l5qdx8f4ca28d3s59affme5wfyqxcdgltcuxs8zqr4snjfll7",
+      "instantiateTx": "03CB153E4E85BB3598B282EED164C6B9A59836389414781CFEA403E40919A239",
+      "accounts": {
+        "ada": "me1v3ycq8x7e8gu4gl763myqgqm0t7md6uhh59pmr",
+        "summarise": "me1jud7eqrp0add2sdqkheka4vmk6h5fae6zvcyuh",
+        "translate": "me14yeurwcn834gkjtmga0vn9dwxdlgd9hchs2wvq",
+        "stranger": "me1sk2yev9nx9nfrmvvnqtnxc27033n9dy7ekh9a4",
+        "reporter": "me18yfyt94dzwdtjqaq6da9cthzzs28gay30zjn7v"
+      },
+      "steps": [
+        {
+          "step": 1,
+          "sender": "ada",
+          "msg": "create_passport",
+          "tx": "67EC2F4705BC33C2AC078422E3F2129E28EA1C1B2F4F7D7BBEF5488229734B54",
+          "events": [],
+          "result": "ok"
+        },
+        {
+          "step": 2,
+          "sender": "summarise",
+          "msg": "settle",
+          "tx": "A89B6C161720CF24BE4B0663F5EC81670E9330B4D4154E8BD8FB7453F6666490",
+          "events": [
+            {
+              "type": "settled",
+              "attributes": {
+                "passport_id": "1",
+                "payee": "me1jud7eqrp0add2sdqkheka4vmk6h5fae6zvcyuh",
+                "seq": "2",
+                "cumulative_amount": "200000",
+                "paid": "200000",
+                "budget_remaining": "100000"
+              }
+            }
+          ],
+          "result": "ok"
+        },
+        {
+          "step": 3,
+          "sender": "translate",
+          "msg": "settle",
+          "tx": "745661ACCBB0D5C0B9EA56960F530FBB494F0FD9FA503047A45F0926A6C3FCBD",
+          "events": [
+            {
+              "type": "refused",
+              "attributes": {
+                "passport_id": "1",
+                "payee": "me14yeurwcn834gkjtmga0vn9dwxdlgd9hchs2wvq",
+                "seq": "2",
+                "cumulative_amount": "200000",
+                "reason": "insufficient_budget"
+              }
+            },
+            {
+              "type": "strike",
+              "attributes": {
+                "passport_id": "1",
+                "owner_did": "2612116569891",
+                "reason": "insufficient_budget",
+                "strikes": "1"
+              }
+            },
+            {
+              "type": "slashed",
+              "attributes": {
+                "passport_id": "1",
+                "owner_did": "2612116569891",
+                "payee": "me14yeurwcn834gkjtmga0vn9dwxdlgd9hchs2wvq",
+                "amount": "200000",
+                "bond_remaining": "19800000"
+              }
+            }
+          ],
+          "result": "ok"
+        }
+      ],
+      "final": {
+        "passport": {
+          "status": "active",
+          "budget_remaining": "100000",
+          "bond": "19800000",
+          "spent_today": "200000",
+          "strikes": 1
+        },
+        "wallets": {
+          "summarise": {
+            "change": "200000",
+            "expected": "200000"
+          },
+          "translate": {
+            "change": "200000",
+            "expected": "200000"
+          },
+          "stranger": {
+            "change": "0",
+            "expected": "0"
+          },
+          "reporter": {
+            "change": "0",
+            "expected": "0"
+          }
+        },
+        "contract_balance": "19900000"
+      },
+      "failures": []
+    },
+    {
+      "name": "equivocation_report",
+      "result": "PASS",
+      "contract": "me1s66rnfngy7lvfhwtx8squnuugarawspxyy26xg7nwku3u4glcetqyrq28q",
+      "instantiateTx": "7D92FDA0669E7A253AA0B54A34712C43C2B104585DE4218FA7BA713214767C93",
+      "accounts": {
+        "ada": "me1v3ycq8x7e8gu4gl763myqgqm0t7md6uhh59pmr",
+        "summarise": "me170ps4qzj3f6ks9gyckvupsdhedel34t26t4234",
+        "translate": "me16j8u93478uet4y327hykzn0xarypfrpnk4xpfw",
+        "stranger": "me1gdyv4y8vtlmuu276umq2jdjmk52vvfqqs8qn2r",
+        "reporter": "me1gdtkfyqyjn6m9dssfpkus00wzwxlngrpygxndw"
+      },
+      "steps": [
+        {
+          "step": 1,
+          "sender": "ada",
+          "msg": "create_passport",
+          "tx": "C794C652B9BD1F40FDD4CFCA15B5C03296D50FB3CF0A93BFE0DF6CCAB8E4D2A4",
+          "events": [],
+          "result": "ok"
+        },
+        {
+          "step": 2,
+          "sender": "translate",
+          "msg": "settle",
+          "tx": "31A037CD68727647007A4CF22E0519C092F567CE7215FFFAEE2B030B98A9EDA1",
+          "events": [
+            {
+              "type": "settled",
+              "attributes": {
+                "passport_id": "1",
+                "payee": "me16j8u93478uet4y327hykzn0xarypfrpnk4xpfw",
+                "seq": "1",
+                "cumulative_amount": "100000",
+                "paid": "100000",
+                "budget_remaining": "9900000"
+              }
+            }
+          ],
+          "result": "ok"
+        },
+        {
+          "step": 3,
+          "sender": "reporter",
+          "msg": "report_equivocation",
+          "tx": "E63C03E6C9BADC03B1B4AAD9604073ED8F8E352A67303E5F24356FF5EE2FD479",
+          "events": [
+            {
+              "type": "strike",
+              "attributes": {
+                "passport_id": "1",
+                "owner_did": "2612116569891",
+                "reason": "equivocation",
+                "strikes": "1"
+              }
+            },
+            {
+              "type": "slashed",
+              "attributes": {
+                "passport_id": "1",
+                "owner_did": "2612116569891",
+                "payee": "me16j8u93478uet4y327hykzn0xarypfrpnk4xpfw",
+                "amount": "100000",
+                "bond_remaining": "19900000"
+              }
+            },
+            {
+              "type": "slashed",
+              "attributes": {
+                "passport_id": "1",
+                "owner_did": "2612116569891",
+                "payee": "me1gdtkfyqyjn6m9dssfpkus00wzwxlngrpygxndw",
+                "amount": "2000000",
+                "bond_remaining": "17900000"
+              }
+            }
+          ],
+          "result": "ok"
+        },
+        {
+          "step": 4,
+          "sender": "reporter",
+          "msg": "report_equivocation",
+          "result": "refused as expected",
+          "error": "this equivocation was already reported"
+        },
+        {
+          "step": 5,
+          "sender": "translate",
+          "msg": "settle",
+          "tx": "A93BC1D846681FF19A3418C4FD6F51FFC0DBFFDCD54C82A9579651E642420AE6",
+          "events": [],
+          "result": "ok"
+        }
+      ],
+      "final": {
+        "passport": {
+          "status": "active",
+          "budget_remaining": "9900000",
+          "bond": "17900000",
+          "spent_today": "100000",
+          "strikes": 1
+        },
+        "wallets": {
+          "summarise": {
+            "change": "0",
+            "expected": "0"
+          },
+          "translate": {
+            "change": "200000",
+            "expected": "200000"
+          },
+          "stranger": {
+            "change": "0",
+            "expected": "0"
+          },
+          "reporter": {
+            "change": "2000000",
+            "expected": "2000000"
+          }
+        },
+        "contract_balance": "27800000"
+      },
+      "failures": []
+    },
+    {
+      "name": "third_strike_freezes",
+      "result": "PASS",
+      "contract": "me1ap46dr4j4yz7mwfjs4sg9jl3fu5gfjknsdaetyyutn2qlxt2ke4q0ttstw",
+      "instantiateTx": "5766DC66EA58A25B2561986C5D64601004C6757D81FF35A2DEB1CF00E554E7BF",
+      "accounts": {
+        "ada": "me1v3ycq8x7e8gu4gl763myqgqm0t7md6uhh59pmr",
+        "summarise": "me1ecsm4q9yuaqryj7jq0qm5jx50tp067e00rmu5s",
+        "translate": "me1x9japsx78vxlkw53sw87zvmah2ewfyzptc4zm3",
+        "stranger": "me10fj7z2tpxfzfck87vevwe6sndmsrr86eyltqqs",
+        "reporter": "me1zclgw5uv4vjlhm9n0zcxeuavk26wrm9ehneejy"
+      },
+      "steps": [
+        {
+          "step": 1,
+          "sender": "ada",
+          "msg": "create_passport",
+          "tx": "8E20EFF9DB463FA17E8B8A3323CB8898EFDB5797762DA859C9136D2E1E821D5E",
+          "events": [],
+          "result": "ok"
+        },
+        {
+          "step": 2,
+          "sender": "summarise",
+          "msg": "settle",
+          "tx": "307319C1001E55E2228D58CAC01FC7A250405181405181C26DF2AFD95A7A2E39",
+          "events": [
+            {
+              "type": "settled",
+              "attributes": {
+                "passport_id": "1",
+                "payee": "me1ecsm4q9yuaqryj7jq0qm5jx50tp067e00rmu5s",
+                "seq": "2",
+                "cumulative_amount": "200000",
+                "paid": "200000",
+                "budget_remaining": "9800000"
+              }
+            }
+          ],
+          "result": "ok"
+        },
+        {
+          "step": 3,
+          "sender": "summarise",
+          "msg": "settle",
+          "tx": "491199296363BA240593BC86F7E6F6B01C66114C688792E3A32A23CB9CB84F57",
+          "events": [
+            {
+              "type": "settled",
+              "attributes": {
+                "passport_id": "1",
+                "payee": "me1ecsm4q9yuaqryj7jq0qm5jx50tp067e00rmu5s",
+                "seq": "3",
+                "cumulative_amount": "500000",
+                "paid": "100000",
+                "budget_remaining": "9700000"
+              }
+            },
+            {
+              "type": "refused",
+              "attributes": {
+                "passport_id": "1",
+                "payee": "me1ecsm4q9yuaqryj7jq0qm5jx50tp067e00rmu5s",
+                "seq": "3",
+                "cumulative_amount": "500000",
+                "reason": "over_per_call_cap"
+              }
+            },
+            {
+              "type": "strike",
+              "attributes": {
+                "passport_id": "1",
+                "owner_did": "2612116569891",
+                "reason": "over_per_call_cap",
+                "strikes": "1"
+              }
+            }
+          ],
+          "result": "ok"
+        },
+        {
+          "step": 4,
+          "sender": "translate",
+          "msg": "settle",
+          "tx": "F1429C128D73EEE373C688D332F5C6F124BCC68AADC51283E8A768CDE64814E0",
+          "events": [
+            {
+              "type": "refused",
+              "attributes": {
+                "passport_id": "1",
+                "payee": "me1x9japsx78vxlkw53sw87zvmah2ewfyzptc4zm3",
+                "seq": "2",
+                "cumulative_amount": "200000",
+                "reason": "over_daily_cap"
+              }
+            },
+            {
+              "type": "strike",
+              "attributes": {
+                "passport_id": "1",
+                "owner_did": "2612116569891",
+                "reason": "over_daily_cap",
+                "strikes": "2"
+              }
+            },
+            {
+              "type": "slashed",
+              "attributes": {
+                "passport_id": "1",
+                "owner_did": "2612116569891",
+                "payee": "me1x9japsx78vxlkw53sw87zvmah2ewfyzptc4zm3",
+                "amount": "200000",
+                "bond_remaining": "19800000"
+              }
+            }
+          ],
+          "result": "ok"
+        },
+        {
+          "step": 5,
+          "sender": "stranger",
+          "msg": "settle",
+          "tx": "19E75F11B05DB8DE20BDEC8229391D8DE57E068C0764234BAB59AE28E0C5BEE4",
+          "events": [
+            {
+              "type": "refused",
+              "attributes": {
+                "passport_id": "1",
+                "payee": "me10fj7z2tpxfzfck87vevwe6sndmsrr86eyltqqs",
+                "seq": "1",
+                "cumulative_amount": "100000",
+                "reason": "payee_not_allowed"
+              }
+            },
+            {
+              "type": "strike",
+              "attributes": {
+                "passport_id": "1",
+                "owner_did": "2612116569891",
+                "reason": "payee_not_allowed",
+                "strikes": "3"
+              }
+            },
+            {
+              "type": "frozen",
+              "attributes": {
+                "passport_id": "1",
+                "owner_did": "2612116569891",
+                "strikes": "3"
+              }
+            }
+          ],
+          "result": "ok"
+        },
+        {
+          "step": 6,
+          "sender": "translate",
+          "msg": "settle",
+          "tx": "1B25C1AD25926FB50A838667F78DDA950A28E3959876ACDE3C9D8042726C3481",
+          "events": [
+            {
+              "type": "settled",
+              "attributes": {
+                "passport_id": "1",
+                "payee": "me1x9japsx78vxlkw53sw87zvmah2ewfyzptc4zm3",
+                "seq": "3",
+                "cumulative_amount": "300000",
+                "paid": "100000",
+                "budget_remaining": "9600000"
+              }
+            }
+          ],
+          "result": "ok"
+        },
+        {
+          "step": 7,
+          "sender": "ada",
+          "msg": "withdraw",
+          "result": "refused as expected",
+          "error": "the passport is not revoked"
+        },
+        {
+          "step": 8,
+          "sender": "summarise",
+          "msg": "settle",
+          "tx": "0D367D6504D211B448B48A1EAF5CFC9399191F67B2961BFB55FCA54F0E2AF1E9",
+          "events": [
+            {
+              "type": "refused",
+              "attributes": {
+                "passport_id": "1",
+                "payee": "me1ecsm4q9yuaqryj7jq0qm5jx50tp067e00rmu5s",
+                "seq": "4",
+                "cumulative_amount": "600000",
+                "reason": "frozen"
+              }
+            }
+          ],
+          "result": "ok"
+        },
+        {
+          "step": 9,
+          "sender": "ada",
+          "msg": "create_passport",
+          "result": "refused as expected",
+          "error": "the owner's DID is frozen"
+        }
+      ],
+      "final": {
+        "passport": {
+          "status": "frozen",
+          "budget_remaining": "9600000",
+          "bond": "19800000",
+          "spent_today": "400000",
+          "strikes": 3
+        },
+        "wallets": {
+          "summarise": {
+            "change": "300000",
+            "expected": "300000"
+          },
+          "translate": {
+            "change": "300000",
+            "expected": "300000"
+          },
+          "stranger": {
+            "change": "0",
+            "expected": "0"
+          },
+          "reporter": {
+            "change": "0",
+            "expected": "0"
+          }
+        },
+        "contract_balance": "29400000"
+      },
+      "failures": []
+    },
+    {
+      "name": "stolen_key_unlisted_payee",
+      "result": "PASS",
+      "contract": "me1vn7r65cg2ygg0prnqzy04k8nz2asyjnse5hhtzwx75swwg0wgd7qyjaxxc",
+      "instantiateTx": "DA5974CBC9CD3B5A26D4064E4E45101EF26D619390BFE9C60C492C4A37E6452B",
+      "accounts": {
+        "ada": "me1v3ycq8x7e8gu4gl763myqgqm0t7md6uhh59pmr",
+        "summarise": "me1mjuss3xgrlzy9drhxa52p569nmyqsdrdjz8xhr",
+        "translate": "me1dh424720vgydnvv0ezq3v0htg02g09v3tr2r8s",
+        "stranger": "me1n2fl2h90qsc2kq6648l68a94248tu2mq64r9d4",
+        "reporter": "me1vzt0hpukngpdrcxmfnze7xfvakcahlv47000hs"
+      },
+      "steps": [
+        {
+          "step": 1,
+          "sender": "ada",
+          "msg": "create_passport",
+          "tx": "4F16514612E66AFA8F1E9E2CBBEF3538D6B634D721AAB705FCC060E31E786FDF",
+          "events": [],
+          "result": "ok"
+        },
+        {
+          "step": 2,
+          "sender": "stranger",
+          "msg": "settle",
+          "tx": "25C79D8B2B5742E03B97140D11C5F04E1D17D796F79BBCCF75EB2DEF7647D653",
+          "events": [
+            {
+              "type": "refused",
+              "attributes": {
+                "passport_id": "1",
+                "payee": "me1n2fl2h90qsc2kq6648l68a94248tu2mq64r9d4",
+                "seq": "1000",
+                "cumulative_amount": "10000000",
+                "reason": "payee_not_allowed"
+              }
+            },
+            {
+              "type": "strike",
+              "attributes": {
+                "passport_id": "1",
+                "owner_did": "2612116569891",
+                "reason": "payee_not_allowed",
+                "strikes": "1"
+              }
+            }
+          ],
+          "result": "ok"
+        },
+        {
+          "step": 3,
+          "sender": "stranger",
+          "msg": "report_equivocation",
+          "tx": "E41CBC531906909E0AA9D1CF2C9027DC7A80D65C4B82EA55BA917BE8E08658F6",
+          "events": [
+            {
+              "type": "strike",
+              "attributes": {
+                "passport_id": "1",
+                "owner_did": "2612116569891",
+                "reason": "equivocation",
+                "strikes": "2"
+              }
+            }
+          ],
+          "result": "ok"
+        },
+        {
+          "step": 4,
+          "sender": "stranger",
+          "msg": "settle",
+          "tx": "D5AE6531E9D92AAE31EA2D71D484C4FCC009A6713E2CAA6DA66AA4C869CA3FF6",
+          "events": [
+            {
+              "type": "refused",
+              "attributes": {
+                "passport_id": "1",
+                "payee": "me1n2fl2h90qsc2kq6648l68a94248tu2mq64r9d4",
+                "seq": "3000",
+                "cumulative_amount": "30000000",
+                "reason": "payee_not_allowed"
+              }
+            },
+            {
+              "type": "strike",
+              "attributes": {
+                "passport_id": "1",
+                "owner_did": "2612116569891",
+                "reason": "payee_not_allowed",
+                "strikes": "3"
+              }
+            },
+            {
+              "type": "frozen",
+              "attributes": {
+                "passport_id": "1",
+                "owner_did": "2612116569891",
+                "strikes": "3"
+              }
+            }
+          ],
+          "result": "ok"
+        }
+      ],
+      "final": {
+        "passport": {
+          "status": "frozen",
+          "budget_remaining": "10000000",
+          "bond": "20000000",
+          "spent_today": "0",
+          "strikes": 3
+        },
+        "wallets": {
+          "summarise": {
+            "change": "0",
+            "expected": "0"
+          },
+          "translate": {
+            "change": "0",
+            "expected": "0"
+          },
+          "stranger": {
+            "change": "0",
+            "expected": "0"
+          },
+          "reporter": {
+            "change": "0",
+            "expected": "0"
+          }
+        },
+        "contract_balance": "30000000"
+      },
+      "failures": []
+    },
+    {
+      "name": "revoke_and_withdraw",
+      "result": "PASS",
+      "contract": "me1850p00rkaw4kr27px6xdejywfgj6d9avtzc24dvrqzstu63gc7rs4tk655",
+      "instantiateTx": "C62EE6664D3FDF4997EF15C21335459A5E4790CD21995535CA074890D99F02A4",
+      "accounts": {
+        "ada": "me1v3ycq8x7e8gu4gl763myqgqm0t7md6uhh59pmr",
+        "summarise": "me1kf54mllr7h9ntr8rc7adqpu25snetzgk02fe7z",
+        "translate": "me1qar265ejlmu9ylcst3see3xga97427nsgnupr8",
+        "stranger": "me1uapf8qy28s8rmwqhlwar4qg4m25ywuv2fdvvg8",
+        "reporter": "me1msly4llfvm77c795f7cp6k29cjktz5h2ltlqac"
+      },
+      "steps": [
+        {
+          "step": 1,
+          "sender": "ada",
+          "msg": "create_passport",
+          "tx": "AF9D82FD241BD21FB3B0B37058519BBDFA6DC5607981CA5474CA1BA7E190EAAA",
+          "events": [],
+          "result": "ok"
+        },
+        {
+          "step": 2,
+          "sender": "summarise",
+          "msg": "settle",
+          "tx": "DF9A0A91A45FFE3010723C0118375F4922F41FA524FA9B89B6F1DA77D4F8B5C5",
+          "events": [
+            {
+              "type": "settled",
+              "attributes": {
+                "passport_id": "1",
+                "payee": "me1kf54mllr7h9ntr8rc7adqpu25snetzgk02fe7z",
+                "seq": "2",
+                "cumulative_amount": "200000",
+                "paid": "200000",
+                "budget_remaining": "9800000"
+              }
+            }
+          ],
+          "result": "ok"
+        },
+        {
+          "step": 3,
+          "sender": "ada",
+          "msg": "withdraw",
+          "result": "refused as expected",
+          "error": "the passport is not revoked"
+        },
+        {
+          "step": 4,
+          "sender": "stranger",
+          "msg": "revoke",
+          "result": "refused as expected",
+          "error": "only the passport's owner can do this"
+        },
+        {
+          "step": 5,
+          "sender": "ada",
+          "msg": "revoke",
+          "tx": "2EEA6790DA1183D0E7594CE151460EDE66C325D85B86F8C81AD51B0A3E675BE1",
+          "events": [],
+          "result": "ok"
+        },
+        {
+          "step": 6,
+          "sender": "stranger",
+          "msg": "withdraw",
+          "result": "refused as expected",
+          "error": "only the passport's owner can do this"
+        },
+        {
+          "step": 7,
+          "sender": "ada",
+          "msg": "withdraw",
+          "result": "refused as expected",
+          "error": "withdraw opens at 1797200498 (seconds since the epoch), after the grace period"
+        },
+        {
+          "step": 8,
+          "sender": "translate",
+          "msg": "settle",
+          "tx": "434E99259976DA368F74ADF3F28CF360C55682E31544DF36E1764FA4F0E110AC",
+          "events": [
+            {
+              "type": "settled",
+              "attributes": {
+                "passport_id": "1",
+                "payee": "me1qar265ejlmu9ylcst3see3xga97427nsgnupr8",
+                "seq": "1",
+                "cumulative_amount": "100000",
+                "paid": "100000",
+                "budget_remaining": "9700000"
+              }
+            }
+          ],
+          "result": "ok"
+        },
+        {
+          "step": 9,
+          "sender": "ada",
+          "msg": "withdraw",
+          "result": "refused as expected",
+          "error": "withdraw opens at 1797200498 (seconds since the epoch), after the grace period"
+        },
+        {
+          "step": 10,
+          "sender": "ada",
+          "msg": "withdraw",
+          "tx": "174573F578BACC4EB583A9DA06C9FEDBA4E3F69226560F7CB42B02B2357B29CF",
+          "events": [
+            {
+              "type": "withdrawn",
+              "attributes": {
+                "passport_id": "1",
+                "owner": "me1v3ycq8x7e8gu4gl763myqgqm0t7md6uhh59pmr",
+                "budget": "9700000",
+                "bond": "20000000"
+              }
+            }
+          ],
+          "result": "ok"
+        },
+        {
+          "step": 11,
+          "sender": "ada",
+          "msg": "withdraw",
+          "result": "refused as expected",
+          "error": "already withdrawn"
+        },
+        {
+          "step": 12,
+          "sender": "summarise",
+          "msg": "settle",
+          "tx": "C6AD26181719CC91AAF9CE91E30F95B87A745584108562FE63976DA58BDE6507",
+          "events": [
+            {
+              "type": "refused",
+              "attributes": {
+                "passport_id": "1",
+                "payee": "me1kf54mllr7h9ntr8rc7adqpu25snetzgk02fe7z",
+                "seq": "3",
+                "cumulative_amount": "300000",
+                "reason": "revoked"
+              }
+            }
+          ],
+          "result": "ok"
+        }
+      ],
+      "final": {
+        "passport": {
+          "status": "revoked",
+          "budget_remaining": "0",
+          "bond": "0",
+          "spent_today": "300000",
+          "strikes": 0
+        },
+        "wallets": {
+          "summarise": {
+            "change": "200000",
+            "expected": "200000"
+          },
+          "translate": {
+            "change": "100000",
+            "expected": "100000"
+          },
+          "stranger": {
+            "change": "0",
+            "expected": "0"
+          },
+          "reporter": {
+            "change": "0",
+            "expected": "0"
+          }
+        },
+        "contract_balance": "0"
+      },
+      "failures": []
+    },
+    {
+      "name": "stolen_key_big_seq_jump",
+      "result": "PASS",
+      "contract": "me1t0ufe05a3cwjxf8utj5778z7pxu07eelp96pf7hu3dfnaepxu56sthuqhf",
+      "instantiateTx": "3CCB11F13651AF37A31D41B6F25F0455931A049554B03753E124C9170FA36B2E",
+      "accounts": {
+        "ada": "me1v3ycq8x7e8gu4gl763myqgqm0t7md6uhh59pmr",
+        "summarise": "me1mk06atx0ee4t2n0c6swf9tltf8vdl8839wsekn",
+        "translate": "me1r5hl2960wsawwm6huffqwg2c7j0xpxazktg5fr",
+        "stranger": "me1nvs89kx757dqmz6hcfr0xs20sp9atlh9jcqrgp",
+        "reporter": "me1znazlguxf9yrtdkdh377j2alnnq2wym0a9nf6t"
+      },
+      "steps": [
+        {
+          "step": 1,
+          "sender": "ada",
+          "msg": "create_passport",
+          "tx": "FBC40B168D679CED23494F5885A7638D7E2A759B3C7EED49166A3B9346E54EA8",
+          "events": [],
+          "result": "ok"
+        },
+        {
+          "step": 2,
+          "sender": "summarise",
+          "msg": "settle",
+          "tx": "8717E8649705F173B1BF5EC3CCAFDBD31A71A9A8161D29675D150DE4EB14B51F",
+          "events": [
+            {
+              "type": "refused",
+              "attributes": {
+                "passport_id": "1",
+                "payee": "me1mk06atx0ee4t2n0c6swf9tltf8vdl8839wsekn",
+                "seq": "1000000",
+                "cumulative_amount": "100000000000",
+                "reason": "over_daily_cap"
+              }
+            },
+            {
+              "type": "strike",
+              "attributes": {
+                "passport_id": "1",
+                "owner_did": "2612116569891",
+                "reason": "over_daily_cap",
+                "strikes": "1"
+              }
+            },
+            {
+              "type": "slashed",
+              "attributes": {
+                "passport_id": "1",
+                "owner_did": "2612116569891",
+                "payee": "me1mk06atx0ee4t2n0c6swf9tltf8vdl8839wsekn",
+                "amount": "500000",
+                "bond_remaining": "19500000"
+              }
+            }
+          ],
+          "result": "ok"
+        },
+        {
+          "step": 3,
+          "sender": "summarise",
+          "msg": "settle",
+          "tx": "C9987018C0BE9CBAFBFF2C1AA8F7D82352CF8BF8F23A585E9C4E97B3421648C9",
+          "events": [],
+          "result": "ok"
+        },
+        {
+          "step": 4,
+          "sender": "summarise",
+          "msg": "settle",
+          "tx": "3B2F91B95476890986FBC0A376EF084CB5D4F3EC4E562A882E0782940B8D7516",
+          "events": [
+            {
+              "type": "refused",
+              "attributes": {
+                "passport_id": "1",
+                "payee": "me1mk06atx0ee4t2n0c6swf9tltf8vdl8839wsekn",
+                "seq": "2000000",
+                "cumulative_amount": "200000000000",
+                "reason": "over_daily_cap"
+              }
+            },
+            {
+              "type": "strike",
+              "attributes": {
+                "passport_id": "1",
+                "owner_did": "2612116569891",
+                "reason": "over_daily_cap",
+                "strikes": "2"
+              }
+            },
+            {
+              "type": "slashed",
+              "attributes": {
+                "passport_id": "1",
+                "owner_did": "2612116569891",
+                "payee": "me1mk06atx0ee4t2n0c6swf9tltf8vdl8839wsekn",
+                "amount": "500000",
+                "bond_remaining": "19000000"
+              }
+            }
+          ],
+          "result": "ok"
+        },
+        {
+          "step": 5,
+          "sender": "summarise",
+          "msg": "settle",
+          "tx": "A0D46C7C551AC483A197A3E8D4FF34CA9EAA0D06AE821DA8D5EE2C0CCFF4F554",
+          "events": [
+            {
+              "type": "refused",
+              "attributes": {
+                "passport_id": "1",
+                "payee": "me1mk06atx0ee4t2n0c6swf9tltf8vdl8839wsekn",
+                "seq": "3000000",
+                "cumulative_amount": "300000000000",
+                "reason": "over_daily_cap"
+              }
+            },
+            {
+              "type": "strike",
+              "attributes": {
+                "passport_id": "1",
+                "owner_did": "2612116569891",
+                "reason": "over_daily_cap",
+                "strikes": "3"
+              }
+            },
+            {
+              "type": "slashed",
+              "attributes": {
+                "passport_id": "1",
+                "owner_did": "2612116569891",
+                "payee": "me1mk06atx0ee4t2n0c6swf9tltf8vdl8839wsekn",
+                "amount": "500000",
+                "bond_remaining": "18500000"
+              }
+            },
+            {
+              "type": "frozen",
+              "attributes": {
+                "passport_id": "1",
+                "owner_did": "2612116569891",
+                "strikes": "3"
+              }
+            }
+          ],
+          "result": "ok"
+        },
+        {
+          "step": 6,
+          "sender": "summarise",
+          "msg": "settle",
+          "tx": "287E040BDC7676DEE0436499F0CA9DFA3117D564385B7531601FA70C3DA8CA55",
+          "events": [
+            {
+              "type": "refused",
+              "attributes": {
+                "passport_id": "1",
+                "payee": "me1mk06atx0ee4t2n0c6swf9tltf8vdl8839wsekn",
+                "seq": "4000000",
+                "cumulative_amount": "400000000000",
+                "reason": "over_daily_cap"
+              }
+            },
+            {
+              "type": "strike",
+              "attributes": {
+                "passport_id": "1",
+                "owner_did": "2612116569891",
+                "reason": "over_daily_cap",
+                "strikes": "4"
+              }
+            }
+          ],
+          "result": "ok"
+        }
+      ],
+      "final": {
+        "passport": {
+          "status": "frozen",
+          "budget_remaining": "10000000",
+          "bond": "18500000",
+          "spent_today": "0",
+          "strikes": 4
+        },
+        "wallets": {
+          "summarise": {
+            "change": "1500000",
+            "expected": "1500000"
+          },
+          "translate": {
+            "change": "0",
+            "expected": "0"
+          },
+          "stranger": {
+            "change": "0",
+            "expected": "0"
+          },
+          "reporter": {
+            "change": "0",
+            "expected": "0"
+          }
+        },
+        "contract_balance": "28500000"
+      },
+      "failures": []
+    }
+  ],
+  "ownerBalanceCheck": {
+    "change": "-229901421",
+    "expected": "-230600000",
+    "ok": false
+  },
+  "finishedAt": "2026-12-13T23:03:00.790Z",
+  "cleanup": [
+    {
+      "scenario": "happy_path",
+      "contract": "me176lkns3xnlrt57hr8cte8gaa0fyw3yepdqf4tg72q2n29rm5l6hqs83yk8",
+      "revokeTx": "9AEC11533EB5FBE6DC161E1C841B329C251B8F771DF6036E2234469CFE42CCEC"
+    },
+    {
+      "scenario": "over_per_call_cap",
+      "contract": "me1r63m6dekzdwezgelsm77dst5mpvmvnacs85cehdwlhuc89y4zujqxmn0kk",
+      "revokeTx": "438674A391810C014DBC6C8960015BF6C7072150500B20C1AF896860B9374336"
+    },
+    {
+      "scenario": "vault_short_two_payees",
+      "contract": "me1kp5wdxgt2l5qdx8f4ca28d3s59affme5wfyqxcdgltcuxs8zqr4snjfll7",
+      "revokeTx": "EA23005DC08FBDE990EDED47D0C5C2A8CA911D7B96F57DCD745EAF9796992942"
+    },
+    {
+      "scenario": "equivocation_report",
+      "contract": "me1s66rnfngy7lvfhwtx8squnuugarawspxyy26xg7nwku3u4glcetqyrq28q",
+      "revokeTx": "DF27E700BCC653CA60F2C7420F1DD89C52C4FAC8E9A2BF211904F6BD9311314C"
+    },
+    {
+      "scenario": "third_strike_freezes",
+      "contract": "me1ap46dr4j4yz7mwfjs4sg9jl3fu5gfjknsdaetyyutn2qlxt2ke4q0ttstw",
+      "revokeTx": "60D936BCC9B399C94A4778EF2A7FD9BE35FE36F4D8136BC162DB2CB8C8FC1DD0"
+    },
+    {
+      "scenario": "stolen_key_unlisted_payee",
+      "contract": "me1vn7r65cg2ygg0prnqzy04k8nz2asyjnse5hhtzwx75swwg0wgd7qyjaxxc",
+      "revokeTx": "533E2E5D216C992C6A3463C97912F10686630D0E31D55C3885EDF5F49E488814"
+    },
+    {
+      "scenario": "stolen_key_big_seq_jump",
+      "contract": "me1t0ufe05a3cwjxf8utj5778z7pxu07eelp96pf7hu3dfnaepxu56sthuqhf",
+      "revokeTx": "6BA6221477BCA8B83D6A6F83D7FCBD9740EAA27C1EA1FD08A4ACF37A1D48FA4D"
+    },
+    {
+      "scenario": "spend_after_revoke",
+      "contract": "me1gflp0x8p7n4u0eg757v6pgthmyjdsrw8f282tvzlhvkn837q3y9qv70a55",
+      "withdrawTx": "CBC30FE77C8ABCE320818B2E59EECA2C423B65DE49A809ADD6F7D03C859F59D9"
+    },
+    {
+      "scenario": "happy_path",
+      "contract": "me176lkns3xnlrt57hr8cte8gaa0fyw3yepdqf4tg72q2n29rm5l6hqs83yk8",
+      "withdrawTx": "0D06DD1F899BFFAD3D2AA0390F1E2DE7FE78CA85D3241F7DA9C6BC2D36B2C7AD"
+    },
+    {
+      "scenario": "over_per_call_cap",
+      "contract": "me1r63m6dekzdwezgelsm77dst5mpvmvnacs85cehdwlhuc89y4zujqxmn0kk",
+      "withdrawTx": "AA98683DD7FB1D0D92CCFE8F08E8B88B03203981D07123447F445ED8A581403B"
+    },
+    {
+      "scenario": "vault_short_two_payees",
+      "contract": "me1kp5wdxgt2l5qdx8f4ca28d3s59affme5wfyqxcdgltcuxs8zqr4snjfll7",
+      "withdrawTx": "1EF9469DB6E335FA2C5EDA9F6A42E2EAE37B0C5F0580D4F40A2C7612EC4C3324"
+    },
+    {
+      "scenario": "equivocation_report",
+      "contract": "me1s66rnfngy7lvfhwtx8squnuugarawspxyy26xg7nwku3u4glcetqyrq28q",
+      "withdrawTx": "665A6EA93DCB7F7D5A7A09E72A3C929B64A0BD164603CAAB3AAA1967FA641EC5"
+    },
+    {
+      "scenario": "third_strike_freezes",
+      "contract": "me1ap46dr4j4yz7mwfjs4sg9jl3fu5gfjknsdaetyyutn2qlxt2ke4q0ttstw",
+      "withdrawTx": "8188048F0E4395A2598321F7E6BCE64900F069E1F2B6A7911E74CFEF8384DAF0"
+    },
+    {
+      "scenario": "stolen_key_unlisted_payee",
+      "contract": "me1vn7r65cg2ygg0prnqzy04k8nz2asyjnse5hhtzwx75swwg0wgd7qyjaxxc",
+      "withdrawTx": "925FC886B808095E7BAAB4CF805CC4DAD73CE4FC00CD3C575950B79AA8A712BF"
+    },
+    {
+      "scenario": "stolen_key_big_seq_jump",
+      "contract": "me1t0ufe05a3cwjxf8utj5778z7pxu07eelp96pf7hu3dfnaepxu56sthuqhf",
+      "withdrawTx": "661462A9AD29FA3240F58215551D2B5C5339B9EB81687A81453A45871BF1501A"
+    },
+    {
+      "swept": "happy_path summarise",
+      "amount": "760082",
+      "tx": "6DDEA892AAB1C976A1A6BF6AA6F966FE0A148EDCAA9898235AA3E5B74EA04134"
+    },
+    {
+      "swept": "happy_path translate",
+      "amount": "338042",
+      "tx": "FDAF081C6C067C8ACA23EF04143D9EF1581BA9D79EFD169E309ED5D970EF016A"
+    },
+    {
+      "swept": "over_per_call_cap summarise",
+      "amount": "300982",
+      "tx": "1AD43D8B5070142BE468ECB2FE869B535923B2CFF8C1292DB8B29A0499C9BDF3"
+    },
+    {
+      "swept": "spend_after_revoke summarise",
+      "amount": "337960",
+      "tx": "2145AF06EF13738828FCE43626FDFA7F73266455667F5A1DC1C3D85A32257E85"
+    },
+    {
+      "swept": "spend_after_revoke translate",
+      "amount": "140958",
+      "tx": "EFE971B919BA18A789ED11332E1F855C82F69639F74AA165CE2A0C6F89B2031C"
+    },
+    {
+      "swept": "vault_short_two_payees summarise",
+      "amount": "338044",
+      "tx": "3CB1C6F7EFE4649269FCF2D499F2E65C0154B07A08E072EBA38941099CE9B840"
+    },
+    {
+      "swept": "vault_short_two_payees translate",
+      "amount": "336973",
+      "tx": "B544C28BBEFD82687FAC79566226C49DE282FD45DB57ABC4647DEA9784EE2D7E"
+    },
+    {
+      "swept": "equivocation_report translate",
+      "amount": "402054",
+      "tx": "5DE72B4D0B63984A5C111B9C533AE315B2F422EFAEAC7B58B44907063BD8A627"
+    },
+    {
+      "swept": "equivocation_report reporter",
+      "amount": "2130405",
+      "tx": "3258A94FF8CA64F30D79E4C3001A282BC4AE5D019F8424909FF95A9EDC43D07A"
+    },
+    {
+      "swept": "third_strike_freezes summarise",
+      "amount": "555995",
+      "tx": "CDE1D8D305D6327D87A1AB12DA1AB62445E2FBDFDA2CFE20276F375AD8FDC163"
+    },
+    {
+      "swept": "third_strike_freezes translate",
+      "amount": "494951",
+      "tx": "2AF8A03BB63724D88A2A0D5D7B4CF589E737C0DBA68D878CFE62A83D1BD688B3"
+    },
+    {
+      "swept": "third_strike_freezes stranger",
+      "amount": "139025",
+      "tx": "5CCF737D2A13346BE8D6218A89116B04E099659F6E4A6490284010D0A0283903"
+    },
+    {
+      "swept": "stolen_key_unlisted_payee stranger",
+      "amount": "252613",
+      "tx": "3A46F4B82556A514D0EB066975DE93BA4B8089CCA79E36B4DE564671FED17F21"
+    },
+    {
+      "swept": "revoke_and_withdraw summarise",
+      "amount": "399041",
+      "tx": "BC9461C2563E301CE11F1310C30E1115DECE3EB3DD414F8BEE0551D96BDCD8B9"
+    },
+    {
+      "swept": "revoke_and_withdraw translate",
+      "amount": "237957",
+      "tx": "EACA84D8C1B6A5787C648BD4E975CCD409E7D40D7F43EC2166650D4D79C4F56E"
+    },
+    {
+      "swept": "revoke_and_withdraw stranger",
+      "amount": "80000",
+      "tx": "3261EDC55B654A1A43DDAD860492C1C59C477B219F5233872BD42581D08C3BD6"
+    },
+    {
+      "swept": "stolen_key_big_seq_jump summarise",
+      "amount": "1872720",
+      "tx": "13AAA13EB3DDFEA770EDF937599632F85DF0F5C220A6E1B9B590B9EA97936487"
+    }
+  ]
+}

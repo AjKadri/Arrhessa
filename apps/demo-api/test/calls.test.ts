@@ -1,4 +1,5 @@
 import { expect, it } from "vitest";
+import { llmFromEnv, LlmNotConfigured } from "../src/index.ts";
 import { setup } from "./setup.ts";
 
 it("lists served calls only, and lets a browser page make them", async () => {
@@ -17,4 +18,12 @@ it("lists served calls only, and lets a browser page make them", async () => {
   expect(preflight.headers.get("access-control-allow-headers")).toContain("x-iou");
   expect(preflight.headers.get("access-control-expose-headers")).toContain("x-iou-released");
   await close();
+});
+
+it("counts either credential as configured, and refuses without one", async () => {
+  expect(llmFromEnv({ ANTHROPIC_API_KEY: "k" }).configured).toBe(true);
+  expect(llmFromEnv({ ANTHROPIC_AUTH_TOKEN: "t", ANTHROPIC_API_KEY: "" }).configured).toBe(true);
+  const none = llmFromEnv({ ANTHROPIC_API_KEY: "" });
+  expect(none.configured).toBe(false);
+  await expect(none.complete("s", "i")).rejects.toThrow(LlmNotConfigured);
 });

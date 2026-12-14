@@ -2,7 +2,7 @@ import type { ContractClient } from "@arrhessa/core";
 import { arrhessa, type Ledger, type Settler } from "@arrhessa/middleware";
 import express, { type ErrorRequestHandler, type Request, type Response } from "express";
 import { callLog } from "./calls.ts";
-import { LlmDeclined, type Llm } from "./llm.ts";
+import { LlmDeclined, LlmNotConfigured, type Llm } from "./llm.ts";
 import { SpendCapReached, type spendGuard } from "./spend.ts";
 
 export const MAX_INPUT_CHARS = 4000;
@@ -99,6 +99,8 @@ export function createDemoApi(options: DemoApiOptions) {
   const errors: ErrorRequestHandler = (error: Error & { status?: number }, _req, res, _next) => {
     if (error instanceof SpendCapReached) {
       res.status(503).json({ error: "the daily LLM budget is used up; you were not charged" });
+    } else if (error instanceof LlmNotConfigured) {
+      res.status(503).json({ error: "no model is configured; you were not charged" });
     } else if (error instanceof LlmDeclined) {
       res.status(422).json({ error: "the model gave no answer; you were not charged" });
     } else if (error.status && error.status < 500) {

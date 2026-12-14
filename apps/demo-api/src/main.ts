@@ -5,7 +5,7 @@ import { chainContractClient, DEPLOYMENT, keyFromMnemonic } from "@arrhessa/chai
 import { createSettler, fileLedger } from "@arrhessa/middleware";
 import { createDemoApi } from "./app.ts";
 import { callLog } from "./calls.ts";
-import { claudeLlm } from "./llm.ts";
+import { llmFromEnv } from "./llm.ts";
 import { spendGuard } from "./spend.ts";
 
 const env = process.env;
@@ -61,6 +61,11 @@ const settler = createSettler({
 });
 settler.start();
 
+const llm = llmFromEnv();
+if (!llm.configured) console.warn("no model key is set: paid calls will be refused, uncharged");
+// A variable already in the shell wins over .env, so say where calls will actually go.
+else console.log(`model calls go to ${env.ANTHROPIC_BASE_URL || "https://api.anthropic.com"}`);
+
 const port = Number(env.API_PORT ?? 8788);
 createDemoApi({
   client,
@@ -69,7 +74,7 @@ createDemoApi({
   ledger,
   settler,
   payees,
-  llm: claudeLlm(),
+  llm,
   calls: callLog(resolve(data, "calls.json")),
   spend: spendGuard(
     resolve(data, "llm-spend.json"),

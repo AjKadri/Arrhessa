@@ -554,10 +554,15 @@ impl Outcome {
         now: cosmwasm_std::Timestamp,
         p: &PassportState,
         reason: &str,
-    ) -> StdResult<()> {
+    ) -> StdResult<bool> {
         let mut rec = DIDS
             .may_load(deps.storage, &p.owner_did)?
             .unwrap_or_default();
+        // A frozen DID counts no more strikes: the count stays at the one that froze it, and the
+        // refusal that would have been a strike is still refused and still closes the IOU.
+        if rec.frozen_at.is_some() {
+            return Ok(false);
+        }
         rec.strikes += 1;
         if rec.strikes >= FREEZE_AT_STRIKES && rec.frozen_at.is_none() {
             rec.frozen_at = Some(now);
@@ -570,7 +575,7 @@ impl Outcome {
                 .add_attribute("reason", reason)
                 .add_attribute("strikes", rec.strikes.to_string()),
         );
-        Ok(())
+        Ok(true)
     }
 
     /// Pays `amount` from the bond to `to`. Callers have already limited it to the bond.
@@ -591,7 +596,8 @@ impl Outcome {
         Ok(())
     }
 
-    /// Emitted once, by the strike that reaches the threshold.
+    /// Emitted once, by the strike that reaches the threshold. Call it only after a strike that
+    /// was recorded, since a frozen DID records no more.
     fn frozen(&mut self, deps: &DepsMut, p: &PassportState) -> StdResult<()> {
         let rec = DIDS
             .may_load(deps.storage, &p.owner_did)?
@@ -731,12 +737,14 @@ fn settle(
                 .add_attribute("reason", reason),
         );
         if strike {
-            out.strike(&mut deps, env.block.time, &p, reason)?;
+            let recorded = out.strike(&mut deps, env.block.time, &p, reason)?;
             // One settlement slashes at most the payee's allowance and never more than the bond.
             let allowance = allowance_of(&p, &iou.payee).unwrap_or_default();
             let amount = owed_from_bond.min(allowance).min(p.bond);
             out.slash(&mut p, &iou.payee, amount)?;
-            out.frozen(&deps, &p)?;
+            if recorded {
+                out.frozen(&deps, &p)?;
+            }
         }
     }
     PASSPORTS.save(deps.storage, id, &p)?;
@@ -823,10 +831,12 @@ fn report_equivocation(
     }
 
     let mut out = Outcome::new();
-    out.strike(&mut deps, env.block.time, &p, "equivocation")?;
+    let recorded = out.strike(&mut deps, env.block.time, &p, "equivocation")?;
     out.slash(&mut p, &a.payee, slash)?;
     out.slash(&mut p, &info.sender, reward)?;
-    out.frozen(&deps, &p)?;
+    if recorded {
+        out.frozen(&deps, &p)?;
+    }
     PASSPORTS.save(deps.storage, id, &p)?;
     Ok(out
         .into_response("report_equivocation", &config.denom)

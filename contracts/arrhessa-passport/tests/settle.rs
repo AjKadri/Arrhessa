@@ -289,3 +289,26 @@ fn a_report_after_the_revoke_grace_period_pays_nothing() {
     assert_eq!(s.balance(&reporter), 0);
     assert_eq!(s.passport(id).bond, bond);
 }
+
+#[test]
+fn a_frozen_did_counts_no_more_strikes() {
+    let (mut s, id) = setup();
+    let (summarise, stranger) = (s.summarise.clone(), s.stranger.clone());
+    freeze(&mut s, id);
+    assert_eq!(s.passport(id).strikes, 3);
+    // Still in the freeze grace period: an unlisted payee is refused but adds no strike.
+    let iou = s.iou(id, &stranger, 4_000_000, 4);
+    let res = s.settle(&stranger, iou).unwrap();
+    let types: Vec<String> = custom_events(&res).into_iter().map(|e| e.0).collect();
+    assert_eq!(types, ["refused"]);
+    // Neither does an equivocation report.
+    let (a, b) = (
+        s.iou(id, &summarise, 1_000_000, 1),
+        s.iou(id, &summarise, 2_000_000, 1),
+    );
+    let res = report(&mut s, a, b).unwrap();
+    assert!(custom_events(&res)
+        .iter()
+        .all(|e| e.0 != "strike" && e.0 != "frozen"));
+    assert_eq!(s.passport(id).strikes, 3);
+}

@@ -125,14 +125,16 @@ passport 1, withdraws once the 10-minute grace period is over (so it can take
 owner. It saves `runs\cleanup-<time>.json` and prints the owner's balance before and after. It is
 safe to run again: a second run finds nothing to do.
 
-## Upgrade in place (0.2.1)
+## Upgrade in place (0.2.2)
 
 Version 0.2.0 added two events to the contract, `wasm-passport_created` on create_passport and
 `wasm-revoked` on revoke, as spec/contract-api.json describes them. The `wasm` attributes stay as
 they were. Version 0.2.1 fixes what a code review found: a report of an equivocation no longer
 pays from the bond after the revoke grace period, and one that pays nothing no longer marks the
 payee's IOUs as settled, so a forged report can't stop honest IOUs from settling. `migrate` also
-refuses to go back to an older version, and `instantiate` refuses an empty denom.
+refuses to go back to an older version, and `instantiate` refuses an empty denom. Version 0.2.2
+stops counting strikes once a DID is frozen, so the count stays at 3; the violation is still
+refused and still closes the IOU.
 `npm run migrate` swaps the code of the contract in `deployment.json` for the new
 build: the address, the passports and the MEC they hold stay the same. Only the wallet that
 deployed it can do this, because it is the contract's admin.

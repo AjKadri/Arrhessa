@@ -65,7 +65,10 @@ async function restMeId(address) {
   const { ok, body, status } = await rest(`/metaearth/did/did?address=${encodeURIComponent(address)}`);
   const info = body?.info;
   if (ok && info?.did) {
-    const level = typeof info.kycLevel === "number" ? info.kycLevel : KYC[String(info.kycLevel).trim()];
+    // proto-JSON leaves out default values, so a missing or empty kycLevel is KYC_LEVEL_NONE (0),
+    // which is how the contract reads it too.
+    const rawLevel = info.kycLevel ?? "";
+    const level = typeof rawLevel === "number" ? rawLevel : KYC[String(rawLevel).trim() || "KYC_LEVEL_NONE"];
     return {
       found: true,
       did: info.did,

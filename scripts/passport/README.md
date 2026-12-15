@@ -85,7 +85,8 @@ SCALE=10 has taken 58 minutes.
 The scenarios make their own fresh contracts from the code id in `deployment.json`, so they need
 no deploy. To get a new build on chain, upgrade the deployed contract with `npm run migrate`
 (below). Don't run `npm run deploy` again: it makes a new contract at a new address and
-overwrites `deployment.json`, and Lane B uses the current address.
+overwrites `deployment.json`, and Lane B uses the current address. `deploy` refuses while
+`deployment.json` exists unless `FORCE_DEPLOY=1` is set.
 
 ```powershell
 cd scripts\passport

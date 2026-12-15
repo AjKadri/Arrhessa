@@ -1,0 +1,17 @@
+{
+  "name": "@arrhessa/demo-agent",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": "./src/index.ts",
+  "scripts": {
+    "setup": "node --env-file-if-exists=../../.env --env-file-if-exists=../web/.env.local src/main.ts setup",
+    "start": "node --env-file-if-exists=../../.env --env-file-if-exists=../web/.env.local src/main.ts run",
+    "costs": "node src/costs.ts"
+  },
+  "dependencies": {
+    "@arrhessa/chain": "workspace:*",
+    "@arrhessa/core": "workspace:*",
+    "@arrhessa/sdk": "workspace:*"
+  }
+}

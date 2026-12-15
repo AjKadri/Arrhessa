@@ -109,6 +109,33 @@ yours that still holds MEC, withdraws once the 10-minute grace period is over (s
 owner. It saves `runs\cleanup-<time>.json` and prints the owner's balance before and after. It is
 safe to run again: a second run finds nothing to do.
 
+## Upgrade in place (0.2.0)
+
+Version 0.2.0 adds two events to the contract, `wasm-passport_created` on create_passport and
+`wasm-revoked` on revoke, as spec/contract-api.json describes them. The `wasm` attributes stay as
+they were. `npm run migrate` swaps the code of the contract in `deployment.json` for the new
+build: the address, the passports and the MEC they hold stay the same. Only the wallet that
+deployed it can do this, because it is the contract's admin.
+
+```powershell
+cd scripts\passport
+git pull
+npm ci
+npm run build      # prints the new wasm's sha256
+npm run migrate    # stores the new code, migrates the contract, updates deployment.json
+npm run scenarios  # or: $env:SCALE="10"; npm run scenarios
+```
+
+`migrate` prints the code id and version before and after, and stops without spending anything
+if this wallet isn't the admin or the build is the one already deployed. `deployment.json`
+keeps the same contract address, with the new `codeId`, the `migrateTx` and the old code ids in
+`previousCodeIds`. The scenarios run then makes fresh contracts from the new code id and checks
+the two new events too, so it needs the spec version that expects them.
+
+In expected events the spec writes `withdraw_after` as `$block_time+600`: the runner fills in the
+revoke's block time plus 600. It also uses your ME ID's real KYC level where the spec writes
+`config.owner_kyc_level`.
+
 ## Build notes
 
 Same rules as Gate 0: Rust 1.81 and `wasm-opt -Oz --signext-lowering`, because ME Hub's wasmd 0.43

@@ -3,6 +3,8 @@
 //
 //   node passport.mjs address   prints the addresses this script uses (never the words)
 //   node passport.mjs deploy    stores and instantiates contracts/arrhessa-passport, saves deployment.json
+//   node passport.mjs migrate   upgrades the contract in deployment.json in place to the new build: same
+//                               address and passports, new code id; needs the wallet that deployed it
 //   node passport.mjs basics    checks create, deposit, caps, payees, revoke and withdraw on the deployed
 //                               contract and writes a run record to runs/ (takes about 11 minutes,
 //                               because withdraw only opens 10 minutes after revoke)
@@ -177,6 +179,57 @@ async function cmdDeploy() {
     instantiateTx: inst.transactionHash,
     wasmSha256: up.checksum,
     deployedAt: new Date().toISOString(),
+  };
+  fs.writeFileSync(DEPLOYMENT, JSON.stringify(record, null, 2) + "\n");
+  console.log(`saved ${path.relative(process.cwd(), DEPLOYMENT)}`);
+}
+
+// The contract's cw2 record: { contract, version }.
+async function contractVersion(client, contract) {
+  const raw = await client.queryContractRaw(contract, toUtf8("contract_info"));
+  return raw ? JSON.parse(Buffer.from(raw).toString("utf8")) : null;
+}
+
+async function cmdMigrate() {
+  if (!fs.existsSync(DEPLOYMENT)) throw new Error("no deployment.json: there is no deployed contract to upgrade; run `npm run deploy`");
+  if (!fs.existsSync(WASM)) throw new Error(`no ${path.relative(process.cwd(), WASM)}: run \`npm run build\` first`);
+  const dep = JSON.parse(fs.readFileSync(DEPLOYMENT, "utf8"));
+  await resolveNet();
+  if (dep.chainId !== NET.chainId) throw new Error(`deployment.json is for ${dep.chainId}, this run is on ${NET.chainId}`);
+  const { owner, client } = await signer();
+
+  // Only the contract's admin can replace its code; stop early with a clear reason otherwise.
+  const info = await client.getContract(dep.contract);
+  if (info.admin !== owner.address) {
+    throw new Error(`the contract's admin is ${info.admin || "nobody"}, not this wallet (${owner.address}): only the admin can upgrade it`);
+  }
+  const before = await contractVersion(client, dep.contract);
+  const wasm = fs.readFileSync(WASM);
+  const checksum = toHex(sha256(wasm));
+  if (checksum === dep.wasmSha256) throw new Error("this build is the one already deployed: nothing to upgrade");
+  console.log(`contract ${dep.contract}`);
+  console.log(`  now code ${info.codeId}, ${before?.contract} ${before?.version}`);
+
+  console.log(`storing ${wasm.length} bytes...`);
+  const up = await client.upload(owner.address, wasm, "auto", "arrhessa passport");
+  console.log(`  code id ${up.codeId}, tx ${up.transactionHash}`);
+  const mig = await client.migrate(owner.address, dep.contract, up.codeId, {}, "auto");
+  console.log(`  migrated, tx ${mig.transactionHash}`);
+
+  const after = await client.getContract(dep.contract);
+  const version = await contractVersion(client, dep.contract);
+  if (after.codeId !== up.codeId) throw new Error(`the contract still runs code ${after.codeId}, not ${up.codeId}`);
+  console.log(`  now code ${after.codeId}, ${version?.contract} ${version?.version} (same address)`);
+
+  const record = {
+    ...dep,
+    codeId: up.codeId,
+    storeTx: up.transactionHash,
+    wasmSha256: up.checksum,
+    contractVersion: version?.version,
+    migrateTx: mig.transactionHash,
+    migratedAt: new Date().toISOString(),
+    previousCodeIds: [...(dep.previousCodeIds ?? []), dep.codeId],
   };
   fs.writeFileSync(DEPLOYMENT, JSON.stringify(record, null, 2) + "\n");
   console.log(`saved ${path.relative(process.cwd(), DEPLOYMENT)}`);
@@ -737,12 +790,20 @@ async function cmdScenarios() {
     save();
   }
 
-  const subst = (r, v) => {
+  // `time` is the step's block time, for "$block_time+N" in expected events.
+  const subst = (r, v, time, key = "") => {
     if (v === "$agent_pubkey") return agentPubkeyB64;
     if (v === specDid) return me.did;
+    // The spec's owner has config.owner_kyc_level; on testnet it is the wallet's real ME ID level.
+    if (key === "kyc_level" && v === file.config.owner_kyc_level && me.kyc_level !== null) return String(me.kyc_level);
+    if (typeof v === "string" && v.startsWith("$block_time")) {
+      const m = v.match(/^\$block_time(?:\+(\d+))?$/);
+      if (!m || time === undefined) throw new Error(`can't fill in ${v}`);
+      return String(time + Number(m[1] ?? 0));
+    }
     if (typeof v === "string") return r.names[v] ?? v;
-    if (Array.isArray(v)) return v.map((x) => subst(r, x));
-    if (v && typeof v === "object") return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, subst(r, x)]));
+    if (Array.isArray(v)) return v.map((x) => subst(r, x, time, key));
+    if (v && typeof v === "object") return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, subst(r, x, time, k)]));
     return v;
   };
   const signed = async (r, iou) => ({
@@ -794,7 +855,7 @@ async function cmdScenarios() {
       try {
         const { tx, time } = await broadcast(sender, [executeMsg(sender, r.contract, msg, st.execute.funds)]);
         const got = customEvents(tx);
-        const want = subst(r, st.expect_events ?? []);
+        const want = subst(r, st.expect_events ?? [], time);
         entry.tx = tx.transactionHash;
         entry.events = got;
         if (!sameEvents(got, want)) {
@@ -960,7 +1021,7 @@ async function cmdCleanup() {
   if (failed) process.exitCode = 1;
 }
 
-const commands = { address: cmdAddress, deploy: cmdDeploy, basics: cmdBasics, selftest: cmdSelftest, scenarios: cmdScenarios, cleanup: cmdCleanup };
+const commands = { address: cmdAddress, deploy: cmdDeploy, migrate: cmdMigrate, basics: cmdBasics, selftest: cmdSelftest, scenarios: cmdScenarios, cleanup: cmdCleanup };
 const cmd = commands[process.argv[2]];
 if (!cmd) {
   console.error(`usage: node passport.mjs <${Object.keys(commands).join("|")}>`);

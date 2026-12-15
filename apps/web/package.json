@@ -13,12 +13,14 @@
   "dependencies": {
     "@arrhessa/chain": "workspace:*",
     "@arrhessa/core": "workspace:*",
+    "@arrhessa/mock": "workspace:*",
     "@arrhessa/sdk": "workspace:*",
     "@cosmjs/crypto": "^0.39.0",
     "@cosmjs/encoding": "^0.39.0",
     "@cosmjs/proto-signing": "^0.39.0",
     "@cosmjs/stargate": "^0.39.0",
     "cosmjs-types": "^0.11.0",
+    "gsap": "^3.15.1",
     "next": "^16.5.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"

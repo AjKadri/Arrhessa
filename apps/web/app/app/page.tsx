@@ -81,7 +81,6 @@ function Onboarding({ wallet }: { wallet: Wallet }) {
   const [balance, setBalance] = useState<bigint>();
   const [unreachable, setUnreachable] = useState(false);
   const [topup, setTopup] = useState("");
-  const [copied, setCopied] = useState(false);
 
   useEffect(() => {
     let stopped = false;
@@ -135,10 +134,7 @@ function Onboarding({ wallet }: { wallet: Wallet }) {
   }, [needsTopup, askTopup]);
 
   const faucet = () => {
-    navigator.clipboard.writeText(address).then(
-      () => setCopied(true),
-      () => setCopied(false),
-    );
+    void navigator.clipboard.writeText(address).catch(() => {});
     window.open(FAUCET_URL, "_blank", "noopener");
   };
   const ready = Boolean(meId) && (balance ?? 0n) > 0n;
@@ -160,9 +156,7 @@ function Onboarding({ wallet }: { wallet: Wallet }) {
           <>
             <button onClick={faucet}>Copy address and open the faucet</button>
             <p>
-              {copied && "Address copied. "}Choose the <strong>Testnet ME ID</strong> tab. The
-              faucet may ask for a bot check. Your ME ID can take a few minutes to appear; keep this
-              tab open and it ticks by itself.
+              Click Testnet ME ID → paste your address (already copied) → Apply. No email needed.
             </p>
           </>
         )}

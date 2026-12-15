@@ -209,7 +209,9 @@ fn create_checks_funds_key_caps_and_payees() {
     });
     fails(&mut s, zero, vec![], "more than zero");
 
-    for bad in [vec![0x04; 33], vec![0x02; 32], vec![0x02; 65]] {
+    let mut off_curve = vec![0xff; 33];
+    off_curve[0] = 0x02; // x >= p: no point on the curve
+    for bad in [vec![0x04; 33], vec![0x02; 32], vec![0x02; 65], off_curve] {
         let m = create_with(&s, |m| {
             if let ExecuteMsg::CreatePassport { agent_pubkey, .. } = m {
                 *agent_pubkey = Binary::from(bad.clone());

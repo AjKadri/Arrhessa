@@ -1,6 +1,6 @@
 [package]
 name = "arrhessa-passport"
-version = "0.2.2"
+version = "0.2.3"
 edition = "2021"
 rust-version = "1.81"
 description = "Arrhessa passport: an owner with an ME ID gives an agent a budget, a bond, caps and a payee list (spec/contract-api.json)"

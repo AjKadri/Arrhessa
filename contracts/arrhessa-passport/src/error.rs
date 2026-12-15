@@ -48,7 +48,7 @@ pub enum ContractError {
     #[error("budget + bond must be more than zero")]
     NothingFunded,
 
-    #[error("agent_pubkey must be a 33-byte compressed secp256k1 key")]
+    #[error("agent_pubkey must be a 33-byte compressed secp256k1 key on the curve")]
     BadPubkey,
 
     #[error("per_call_cap must be more than zero")]

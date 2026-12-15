@@ -312,3 +312,47 @@ fn a_frozen_did_counts_no_more_strikes() {
         .all(|e| e.0 != "strike" && e.0 != "frozen"));
     assert_eq!(s.passport(id).strikes, 3);
 }
+
+fn settled_of(s: &Suite, id: u64, payee: &cosmwasm_std::Addr) -> (u128, u64) {
+    let v: arrhessa_passport::msg::VerifyResponse = s
+        .app
+        .wrap()
+        .query_wasm_smart(
+            &s.contract,
+            &arrhessa_passport::msg::QueryMsg::Verify {
+                passport_id: cosmwasm_std::Uint64::new(id),
+                payee: payee.to_string(),
+            },
+        )
+        .unwrap();
+    (v.settled_cumulative.u128(), v.settled_seq.u64())
+}
+
+#[test]
+fn a_report_on_a_settled_seq_does_not_block_later_ious() {
+    let (mut s, id) = setup();
+    let sm = s.summarise.clone();
+    let iou = s.iou(id, &sm, 5_000_000, 5);
+    s.settle(&sm, iou).unwrap();
+    // A faulty agent signs seq 3 twice; seq 3 is long settled.
+    let (a, b) = (s.iou(id, &sm, 3_000_000, 3), s.iou(id, &sm, 9_000_000, 3));
+    report(&mut s, a, b).unwrap();
+    assert_eq!(settled_of(&s, id, &sm), (5_000_000, 5));
+    // The genuine next IOU still settles.
+    let iou = s.iou(id, &sm, 6_000_000, 6);
+    let res = s.settle(&sm, iou).unwrap();
+    assert_eq!(custom_events(&res)[0].0, "settled");
+    assert_eq!(s.balance(&sm), 6_000_000);
+}
+
+#[test]
+fn reports_naming_two_passports_say_so() {
+    let (mut s, id) = setup();
+    let other = s.create_standard();
+    let sm = s.summarise.clone();
+    let (a, b) = (
+        s.iou(id, &sm, 1_000_000, 1),
+        s.iou(other, &sm, 2_000_000, 1),
+    );
+    assert!(err_text(report(&mut s, a, b).unwrap_err()).contains("not an equivocation"));
+}

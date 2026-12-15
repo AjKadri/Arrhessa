@@ -139,11 +139,20 @@ fn version_tuple(v: &str) -> (u64, u64, u64) {
     )
 }
 
-fn check_pubkey(key: &Binary) -> Result<(), ContractError> {
-    match key.as_slice() {
-        [0x02 | 0x03, rest @ ..] if rest.len() == 32 => Ok(()),
-        _ => Err(ContractError::BadPubkey),
+fn check_pubkey(deps: Deps, key: &Binary) -> Result<(), ContractError> {
+    if !matches!(key.as_slice(), [0x02 | 0x03, rest @ ..] if rest.len() == 32) {
+        return Err(ContractError::BadPubkey);
     }
+    // The right shape is not enough: an x with no point on the curve would make every IOU
+    // unverifiable. Verifying any well-formed signature parses the key as a point, so a key that
+    // does not parse comes back as an error rather than a plain "no".
+    let mut sig = [0u8; 64];
+    sig[31] = 1;
+    sig[63] = 1;
+    deps.api
+        .secp256k1_verify(&[1u8; 32], &sig, key.as_slice())
+        .map(|_| ())
+        .map_err(|_| ContractError::BadPubkey)
 }
 
 fn check_caps(per_call_cap: Uint128, daily_cap: Uint128) -> Result<(), ContractError> {
@@ -245,13 +254,13 @@ fn create_passport(
             expected: expected.to_string(),
         });
     }
-    check_pubkey(&agent_pubkey)?;
+    check_pubkey(deps.as_ref(), &agent_pubkey)?;
     check_caps(per_call_cap, daily_cap)?;
     let allowed = check_allowed(deps.as_ref(), allowed)?;
 
     // The owner is a verified human: the sender must hold an active ME ID.
     let me = did::lookup(&deps.querier, info.sender.as_str()).map_err(ContractError::NoMeId)?;
-    if !me.address.is_empty() && me.address != info.sender.as_str() {
+    if me.address != info.sender.as_str() {
         return Err(ContractError::MeIdAddressMismatch(me.address));
     }
     if !me.active {
@@ -764,13 +773,12 @@ fn report_equivocation(
     let config = CONFIG.load(deps.storage)?;
     let id = first.passport_id.u64();
     let mut p = load_passport(deps.as_ref(), id)?;
+    if second.passport_id != first.passport_id {
+        return Err(ContractError::NotEquivocation);
+    }
     let a = check_iou(deps.as_ref(), &env, &p, &first)?;
     let b = check_iou(deps.as_ref(), &env, &p, &second)?;
-    if second.passport_id != first.passport_id
-        || a.payee != b.payee
-        || a.seq != b.seq
-        || a.cumulative == b.cumulative
-    {
+    if a.payee != b.payee || a.seq != b.seq || a.cumulative == b.cumulative {
         return Err(ContractError::NotEquivocation);
     }
     if REPORTED.has(deps.storage, (id, &a.payee, a.seq)) {
@@ -818,8 +826,10 @@ fn report_equivocation(
     }
     // A report closes the payee's IOUs up to its seq only when it pays for them. One that pays
     // nothing (frozen DID, or after the revoke grace period) leaves them open, so a forged pair
-    // at a high seq can't stop the payee settling its honest IOUs from the budget.
-    if payable {
+    // at a high seq can't stop the payee settling its honest IOUs from the budget. A seq already
+    // settled is closed already: moving the amount up to the higher of the pair would make the
+    // payee's later, genuine IOUs look like they went backwards.
+    if payable && a.seq > last.settled_seq {
         LEDGER.save(
             deps.storage,
             (id, &a.payee),

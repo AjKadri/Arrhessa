@@ -588,6 +588,8 @@ async function cmdScenarios() {
   const scale = BigInt(process.env.SCALE || "1");
   const only = process.env.ONLY ? new Set(process.env.ONLY.split(",")) : null;
   const file = specFile("ARRHESSA_SCENARIOS", "spec/scenarios.json");
+  // The owner DID the spec writes in its expected events; on testnet it is the wallet's real ME ID.
+  const specDid = file.config.owner_did;
   const scenarios = file.scenarios.filter((s) => !only || only.has(s.name)).map((s) => scaled(s, scale));
   if (scenarios.length === 0) throw new Error(`no scenario matches ONLY=${process.env.ONLY}`);
   const agentKey = Buffer.from(file.test_agent_private_key_hex, "hex");
@@ -737,7 +739,7 @@ async function cmdScenarios() {
 
   const subst = (r, v) => {
     if (v === "$agent_pubkey") return agentPubkeyB64;
-    if (v === "did:test:ada") return me.did;
+    if (v === specDid) return me.did;
     if (typeof v === "string") return r.names[v] ?? v;
     if (Array.isArray(v)) return v.map((x) => subst(r, x));
     if (v && typeof v === "object") return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, subst(r, x)]));

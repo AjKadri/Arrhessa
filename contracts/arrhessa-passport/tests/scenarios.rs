@@ -34,6 +34,8 @@ struct Run {
     names: BTreeMap<String, Addr>,
     agent: SigningKey,
     chain_id: String,
+    /// The owner DID the spec writes in its expected events, stood in for by the mock ME ID.
+    spec_did: String,
 }
 
 impl Run {
@@ -69,6 +71,7 @@ impl Run {
             names,
             agent: SigningKey::from_slice(&key).unwrap(),
             chain_id,
+            spec_did: file["config"]["owner_did"].as_str().unwrap().to_string(),
         }
     }
 
@@ -78,14 +81,14 @@ impl Run {
             .unwrap_or_else(|| panic!("unknown name {name}"))
     }
 
-    /// Replaces names with addresses, the test DID with the mock one and $agent_pubkey.
+    /// Replaces names with addresses, the spec's owner DID with the mock one and $agent_pubkey.
     fn substitute(&self, v: &Value) -> Value {
         match v {
             Value::String(s) if s == "$agent_pubkey" => {
                 let pk = self.agent.verifying_key().to_encoded_point(true);
                 Value::String(Binary::from(pk.as_bytes()).to_base64())
             }
-            Value::String(s) if s == "did:test:ada" => Value::String(ADA_DID.into()),
+            Value::String(s) if *s == self.spec_did => Value::String(ADA_DID.into()),
             Value::String(s) => match self.names.get(s) {
                 Some(a) => Value::String(a.to_string()),
                 None => v.clone(),

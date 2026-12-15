@@ -101,6 +101,11 @@ function accept(challenge: Record<string, unknown>, passport: AgentPassport): Ch
 }
 
 // Calls to one payee go one at a time, so IOUs arrive in seq order.
+/** The key a passport's signed amounts are kept under in a PayeeStore. */
+export function passportKey(passport: { chainId: string; contract: string; id: bigint }): string {
+  return JSON.stringify([passport.chainId, passport.contract, String(passport.id)]);
+}
+
 const queues = new WeakMap<PayeeStore, Map<string, Promise<unknown>>>();
 
 function inTurn<T>(store: PayeeStore, key: string, task: () => Promise<T>): Promise<T> {
@@ -131,7 +136,7 @@ export async function arrhessaFetch(
   const challenge = await body(first);
   if (challenge.scheme !== "arrhessa-iou-v1") return first;
   const { price, payee } = accept(challenge, passport);
-  const key = JSON.stringify([passport.chainId, passport.contract, String(passport.id)]);
+  const key = passportKey(passport);
 
   return inTurn(store, `${key} ${payee}`, async () => {
     const limits = await passport.limits();

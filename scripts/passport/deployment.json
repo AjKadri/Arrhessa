@@ -1,14 +1,23 @@
 {
   "chainId": "mechain_400-1",
-  "codeId": 145,
+  "codeId": 184,
   "contract": "me1uhezckzgw0n6yzqth4vej6rtamrq0ytw4r9ar7jnsykn6k300lmsky58y2",
   "instantiateMsg": {
     "denom": "umec",
     "min_kyc_level": null
   },
   "deployer": "me1v3ycq8x7e8gu4gl763myqgqm0t7md6uhh59pmr",
-  "storeTx": "474AA506344A3F4AEE1786464508D06AA5A6DD6A6E86B1FC24781C3403E72EAF",
+  "storeTx": "5478DF6B6B9FD5AC21728D5E3BA13438F078F0008FAC8D269C3EB270F5E621D0",
   "instantiateTx": "A78281FFDC23B237A0479EFF4B0D80B5EF722AAF5D1FD73D883C4AA4D0CB3847",
-  "wasmSha256": "228b38ace036c7c6f31ded677055ead9cd04c069eee41e6bec0104ac0e5a5bb3",
-  "deployedAt": "2026-12-13T15:20:24.814Z"
+  "wasmSha256": "5cce6701128fa943b9f6dbce285058b8fe3b1fa55028b099bc25cdfbfd3e9b79",
+  "deployedAt": "2026-12-13T15:20:24.814Z",
+  "contractVersion": "0.2.2",
+  "migrateTx": "4FDEC6D96A7A85CFBAC3B65D42B8B42DA6079177B8DA2A5974D1549E4FAA037B",
+  "migratedAt": "2026-12-15T12:43:56.589Z",
+  "previousCodeIds": [
+    145
+  ],
+  "previousStoreTxs": [
+    "474AA506344A3F4AEE1786464508D06AA5A6DD6A6E86B1FC24781C3403E72EAF"
+  ]
 }

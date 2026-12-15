@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { formatMec } from "@arrhessa/core";
 import { explorerTxUrl } from "@arrhessa/chain";
-import { INDEXER_URL } from "./config.ts";
+import { DEMO_AGENT_DID, INDEXER_URL } from "./config.ts";
 
 interface Item {
   time: number;
@@ -13,6 +13,7 @@ interface Item {
   txHash?: string;
   source: string;
   simulated: boolean;
+  ownerDid?: string;
 }
 
 interface Feed {
@@ -104,6 +105,11 @@ export function FeedList({ passport, limit }: { passport?: string; limit?: numbe
             <li key={`${item.source} ${item.time} ${i}`}>
               <span>{describe(item)}</span>
               <small>
+                {DEMO_AGENT_DID && item.ownerDid === DEMO_AGENT_DID && (
+                  <>
+                    <strong>Arrhessa demo agent</strong> ·{" "}
+                  </>
+                )}
                 <a href={`/verify/${item.passportId}`}>Passport {item.passportId}</a> ·{" "}
                 <time>{new Date(item.time).toLocaleTimeString()}</time>
                 {item.source === "api" && " · reported by the API, not settled yet"}

@@ -8,6 +8,8 @@ export interface IndexedActivity extends Omit<Activity, "id"> {
   source: string;
   /** True when this never happened on chain. */
   simulated: boolean;
+  /** The ME ID of the passport's owner, once its creation has been indexed. */
+  ownerDid?: string;
 }
 
 export interface Feed {
@@ -40,6 +42,10 @@ export function createIndexer({ file, sources, simulated }: IndexerOptions) {
   const latest = db.prepare("SELECT source, data FROM events ORDER BY time DESC, id DESC LIMIT ?");
   const ofPassport = db.prepare(
     "SELECT source, data FROM events WHERE passport = ? ORDER BY time DESC, id DESC LIMIT ?",
+  );
+  const ownerOf = db.prepare(
+    `SELECT json_extract(data, '$.attributes.owner_did') AS did FROM events
+     WHERE passport = ? AND json_extract(data, '$.type') = 'created' LIMIT 1`,
   );
   const unreachable = new Set<string>();
 
@@ -78,12 +84,17 @@ export function createIndexer({ file, sources, simulated }: IndexerOptions) {
       source: string;
       data: string;
     }[];
+    const owners = new Map<string, string | undefined>();
+    const owner = (id: string) => {
+      if (!owners.has(id)) owners.set(id, (ownerOf.get(id) as { did?: string } | undefined)?.did);
+      return owners.get(id);
+    };
     return {
-      events: rows.map((row) => ({
-        ...(JSON.parse(row.data) as Omit<Activity, "id">),
-        source: row.source,
-        simulated,
-      })),
+      events: rows.map((row) => {
+        const record = JSON.parse(row.data) as Omit<Activity, "id">;
+        const ownerDid = owner(record.passportId);
+        return { ...record, source: row.source, simulated, ...(ownerDid && { ownerDid }) };
+      }),
       unreachable: [...unreachable],
     };
   }

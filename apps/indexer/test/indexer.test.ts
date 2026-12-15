@@ -46,6 +46,32 @@ describe("indexer", () => {
     await rm(folder, { recursive: true });
   });
 
+  it("tells each event who owns its passport once the creation is indexed", async () => {
+    const created: Activity = {
+      id: 1,
+      time: 1000,
+      passportId: "5",
+      type: "created",
+      attributes: { owner_did: "2612000000009" },
+    };
+    const { source } = fake("a", [created, call(2, "5"), call(3, "6")]);
+    const indexer = createIndexer({
+      file: ":memory:",
+      sources: { chain: source },
+      simulated: false,
+    });
+    await indexer.poll();
+    const owners = Object.fromEntries(
+      indexer.feed().events.map((e) => [e.passportId + e.type, e.ownerDid]),
+    );
+    expect(owners).toEqual({
+      "5created": "2612000000009",
+      "5call": "2612000000009",
+      "6call": undefined,
+    });
+    indexer.close();
+  });
+
   it("starts over when the log does, and says when a source is down", async () => {
     const { state, source } = fake("a", [call(1), call(2)]);
     const indexer = createIndexer({ file: ":memory:", sources: { api: source }, simulated: true });

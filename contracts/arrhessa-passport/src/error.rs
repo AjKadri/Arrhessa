@@ -12,6 +12,12 @@ pub enum ContractError {
     #[error("can't migrate from contract {from}: only an earlier arrhessa-passport")]
     WrongMigration { from: String },
 
+    #[error("can't migrate from version {from} back to {to}")]
+    Downgrade { from: String, to: String },
+
+    #[error("denom must not be empty")]
+    EmptyDenom,
+
     #[error("only the passport's owner can do this")]
     NotOwner,
 

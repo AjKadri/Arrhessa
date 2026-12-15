@@ -1,5 +1,6 @@
 //! In-place upgrade: the deployed contract keeps its address and its passports when its code
-//! is replaced, and only an earlier passport contract can be migrated to this one.
+//! is replaced, and only an earlier passport contract can be migrated to this one. Also the
+//! instantiate checks, which need their own stored code.
 
 mod common;
 
@@ -92,4 +93,59 @@ fn migrate_refuses_another_contract() {
         .migrate_contract(deployer, addr, &MigrateMsg {}, new_code)
         .unwrap_err();
     assert!(err_text(err).contains("only an earlier arrhessa-passport"));
+}
+
+fn newer_instantiate(deps: DepsMut, _: Env, _: MessageInfo, _: Empty) -> StdResult<Response> {
+    cw2::set_contract_version(deps.storage, "crates.io:arrhessa-passport", "9.9.9")?;
+    Ok(Response::new())
+}
+
+#[test]
+fn migrate_refuses_a_downgrade() {
+    let mut s = Suite::new();
+    let deployer = s.app.api().addr_make("deployer");
+    let newer = s.app.store_code(Box::new(ContractWrapper::new(
+        other_execute,
+        newer_instantiate,
+        other_query,
+    )));
+    let addr = s
+        .app
+        .instantiate_contract(
+            newer,
+            deployer.clone(),
+            &Empty {},
+            &[],
+            "newer",
+            Some(deployer.to_string()),
+        )
+        .unwrap();
+    let code = store_passport(&mut s);
+    let err = s
+        .app
+        .migrate_contract(deployer, addr, &MigrateMsg {}, code)
+        .unwrap_err();
+    assert!(err_text(err).contains("from version 9.9.9 back to"));
+}
+
+#[test]
+fn instantiate_refuses_an_empty_denom() {
+    let mut s = Suite::new();
+    let deployer = s.app.api().addr_make("deployer");
+    let code = store_passport(&mut s);
+    let err = s
+        .app
+        .instantiate_contract(
+            code,
+            deployer,
+            &arrhessa_passport::msg::InstantiateMsg {
+                denom: " ".into(),
+                min_kyc_level: None,
+            },
+            &[],
+            "empty denom",
+            None,
+        )
+        .unwrap_err();
+    assert!(err_text(err).contains("denom must not be empty"));
 }

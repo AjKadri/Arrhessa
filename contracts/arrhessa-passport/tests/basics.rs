@@ -253,7 +253,8 @@ fn create_checks_funds_key_caps_and_payees() {
             allowed[0].payee = "summarise".into();
         }
     });
-    fails(&mut s, m, coins(300_000_000, DENOM), "");
+    // Not a bech32 address: the test chain's address check says "Invalid input".
+    fails(&mut s, m, coins(300_000_000, DENOM), "Invalid input");
     let m = create_with(&s, |m| {
         if let ExecuteMsg::CreatePassport { allowed, .. } = m {
             allowed[0].allowance = Uint128::zero();
@@ -443,7 +444,7 @@ fn only_the_owner_sets_caps_and_payees() {
 }
 
 /// The timing in spec/scenarios.json "revoke_and_withdraw", without its settle steps
-/// (settle is not built yet, so the budget stays at 100000000).
+/// (tests/scenarios.rs runs those), so the budget stays at 100000000.
 #[test]
 fn revoke_then_withdraw_after_the_grace_period() {
     let mut s = Suite::new();

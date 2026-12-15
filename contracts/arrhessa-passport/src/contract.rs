@@ -28,6 +28,9 @@ pub fn instantiate(
     _info: MessageInfo,
     msg: InstantiateMsg,
 ) -> Result<Response, ContractError> {
+    if msg.denom.trim().is_empty() {
+        return Err(ContractError::EmptyDenom);
+    }
     cw2::set_contract_version(deps.storage, CONTRACT_NAME, CONTRACT_VERSION)?;
     let config = Config {
         denom: msg.denom,
@@ -48,6 +51,13 @@ pub fn migrate(deps: DepsMut, _env: Env, _msg: MigrateMsg) -> Result<Response, C
     if previous.contract != CONTRACT_NAME {
         return Err(ContractError::WrongMigration {
             from: previous.contract,
+        });
+    }
+    // Never back to an older version: its code may not read what this one stored.
+    if version_tuple(&previous.version) > version_tuple(CONTRACT_VERSION) {
+        return Err(ContractError::Downgrade {
+            from: previous.version,
+            to: CONTRACT_VERSION.to_string(),
         });
     }
     cw2::set_contract_version(deps.storage, CONTRACT_NAME, CONTRACT_VERSION)?;
@@ -116,6 +126,17 @@ fn paid_amount(info: &MessageInfo, denom: &str) -> Result<Uint128, ContractError
             denom: denom.to_string(),
         }),
     }
+}
+
+/// "1.2.3" as (1, 2, 3); anything after a '-' or '+' and any part that isn't a number reads as 0.
+fn version_tuple(v: &str) -> (u64, u64, u64) {
+    let core = v.split(['-', '+']).next().unwrap_or("");
+    let mut parts = core.split('.').map(|x| x.parse::<u64>().unwrap_or(0));
+    (
+        parts.next().unwrap_or(0),
+        parts.next().unwrap_or(0),
+        parts.next().unwrap_or(0),
+    )
 }
 
 fn check_pubkey(key: &Binary) -> Result<(), ContractError> {
@@ -658,7 +679,7 @@ fn settle(
         } else {
             Uint128::zero()
         };
-        if spent_today.checked_add(owed)? > p.daily_cap {
+        if spent_today.saturating_add(owed) > p.daily_cap {
             (Some("over_daily_cap"), Uint128::zero(), from_bond, true)
         } else if owed > p.budget {
             (
@@ -766,14 +787,17 @@ fn report_equivocation(
     };
     let bond_before = p.bond;
     // Read before this report's own strike, so the report that causes a freeze still pays.
-    let payable = did_record(deps.as_ref(), &p.owner_did)?.frozen_at.is_none();
+    // After the revoke grace period the bond pays nothing more, as settle refuses then too.
+    let payable = did_record(deps.as_ref(), &p.owner_did)?.frozen_at.is_none()
+        && !grace_over(p.revoked_at, env.block.time.seconds());
     let slash = if payable {
         owed.min(allowance.unwrap_or_default()).min(bond_before)
     } else {
         Uint128::zero()
     };
-    // The reward is paid once per passport and only for a listed payee, so the holder of a
-    // stolen key cannot collect the bond by reporting its own equivocations.
+    // The reward is paid once per passport and only for a listed payee. It goes to whoever
+    // reports, so the holder of a stolen agent key can collect it once by reporting its own
+    // equivocation; spec/contract-api.json asks for this and it is raised with Lane B.
     let reward = if payable && allowance.is_some() && !p.reward_paid {
         bond_before
             .multiply_ratio(REPORTER_REWARD_PERCENT, 100u128)
@@ -784,14 +808,19 @@ fn report_equivocation(
     if !reward.is_zero() {
         p.reward_paid = true;
     }
-    LEDGER.save(
-        deps.storage,
-        (id, &a.payee),
-        &PayeeLedger {
-            settled_cumulative: highest.max(last.settled_cumulative),
-            settled_seq: a.seq.max(last.settled_seq),
-        },
-    )?;
+    // A report closes the payee's IOUs up to its seq only when it pays for them. One that pays
+    // nothing (frozen DID, or after the revoke grace period) leaves them open, so a forged pair
+    // at a high seq can't stop the payee settling its honest IOUs from the budget.
+    if payable {
+        LEDGER.save(
+            deps.storage,
+            (id, &a.payee),
+            &PayeeLedger {
+                settled_cumulative: highest.max(last.settled_cumulative),
+                settled_seq: a.seq.max(last.settled_seq),
+            },
+        )?;
+    }
 
     let mut out = Outcome::new();
     out.strike(&mut deps, env.block.time, &p, "equivocation")?;

@@ -18,6 +18,15 @@ export interface Feed {
   unreachable: string[];
 }
 
+/** Totals over everything indexed, for the landing page. */
+export interface Stats {
+  passports: number;
+  calls: number;
+  settled: number;
+  strikes: number;
+  slashed: number;
+}
+
 export interface IndexerOptions {
   /** SQLite file, or ":memory:". */
   file: string;
@@ -46,6 +55,9 @@ export function createIndexer({ file, sources, simulated }: IndexerOptions) {
   const ownerOf = db.prepare(
     `SELECT json_extract(data, '$.attributes.owner_did') AS did FROM events
      WHERE passport = ? AND json_extract(data, '$.type') = 'created' LIMIT 1`,
+  );
+  const countOf = db.prepare(
+    `SELECT json_extract(data, '$.type') AS type, COUNT(*) AS n FROM events GROUP BY type`,
   );
   const unreachable = new Set<string>();
 
@@ -99,9 +111,21 @@ export function createIndexer({ file, sources, simulated }: IndexerOptions) {
     };
   }
 
+  function stats(): Stats {
+    const n: Record<string, number> = {};
+    for (const row of countOf.all() as { type: string; n: number }[]) n[row.type] = row.n;
+    return {
+      passports: n["created"] ?? 0,
+      calls: n["call"] ?? 0,
+      settled: n["settled"] ?? 0,
+      strikes: n["strike"] ?? 0,
+      slashed: n["slashed"] ?? 0,
+    };
+  }
+
   const server = createServer((request, response) => {
     const url = new URL(request.url ?? "/", "http://indexer");
-    const found = request.method === "GET" && url.pathname === "/events";
+    const found = request.method === "GET" && ["/events", "/stats"].includes(url.pathname);
     const limit = Number(url.searchParams.get("limit") ?? 50);
     response.writeHead(found ? 200 : 404, {
       "content-type": "application/json",
@@ -109,12 +133,14 @@ export function createIndexer({ file, sources, simulated }: IndexerOptions) {
     });
     response.end(
       JSON.stringify(
-        found
-          ? feed(
-              url.searchParams.get("passport") ?? undefined,
-              Number.isInteger(limit) && limit > 0 ? Math.min(limit, 200) : 50,
-            )
-          : { error: "not found" },
+        found && url.pathname === "/stats"
+          ? stats()
+          : found
+            ? feed(
+                url.searchParams.get("passport") ?? undefined,
+                Number.isInteger(limit) && limit > 0 ? Math.min(limit, 200) : 50,
+              )
+            : { error: "not found" },
       ),
     );
   });
@@ -134,5 +160,5 @@ export function createIndexer({ file, sources, simulated }: IndexerOptions) {
     };
   }
 
-  return { poll, feed, server, start, close: () => db.close() };
+  return { poll, feed, stats, server, start, close: () => db.close() };
 }

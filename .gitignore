@@ -31,3 +31,4 @@ HANDOFF.md
 # Local state of services
 .data/
 next-env.d.ts
+docs/evidence/*.mp4

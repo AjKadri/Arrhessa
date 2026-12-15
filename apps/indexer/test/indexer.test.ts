@@ -72,6 +72,32 @@ describe("indexer", () => {
     indexer.close();
   });
 
+  it("counts what it has indexed", async () => {
+    const at = (id: number, type: string): Activity => ({
+      id,
+      time: id,
+      passportId: "1",
+      type,
+      attributes: {},
+    });
+    const { source } = fake("a", [
+      at(1, "created"),
+      at(2, "call"),
+      at(3, "call"),
+      at(4, "settled"),
+      at(5, "strike"),
+      at(6, "slashed"),
+    ]);
+    const indexer = createIndexer({
+      file: ":memory:",
+      sources: { chain: source },
+      simulated: false,
+    });
+    await indexer.poll();
+    expect(indexer.stats()).toEqual({ passports: 1, calls: 2, settled: 1, strikes: 1, slashed: 1 });
+    indexer.close();
+  });
+
   it("starts over when the log does, and says when a source is down", async () => {
     const { state, source } = fake("a", [call(1), call(2)]);
     const indexer = createIndexer({ file: ":memory:", sources: { api: source }, simulated: true });

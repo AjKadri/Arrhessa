@@ -12,17 +12,19 @@ spec/scenarios.json, and `npm run scenarios` runs those same 9 scenarios on test
 
 | Check | What it proves |
 |---|---|
-| P1 create_passport | The passport holds your DID and KYC level as the REST API shows them, plus the funds, caps, agent key and payees you sent |
+| P1 create_passport | The passport holds your DID and KYC level as the REST API shows them, plus the funds, caps, agent key and payees you sent, and the `wasm-passport_created` event names it (so run it after the 0.2 upgrade) |
 | P2 passport_by_did | Your DID lists the new passport |
 | P3 deposit | Top-ups land in the budget and the bond |
 | P4 set_caps | Caps change, and a daily cap below the per-call cap is refused |
 | P5 set_allowed | The payee list is replaced, and `verify` agrees |
 | P6 revoke | Status turns `revoked`; withdraw is refused before revoke and during the grace period |
-| P7 withdraw | After 10 minutes the whole budget and bond come back to you |
+| P7 withdraw | After 10 minutes the whole budget and bond come back to you, counted from the withdraw's own transfer |
 | P8 withdraw twice | The second withdraw is refused |
 
 The run locks 0.032 MEC and gets it all back; you only pay gas. It takes about 11 minutes, most of
-it waiting out the grace period. Exit code 0 is a pass, 1 a fail, 2 inconclusive (no ME ID).
+it waiting out the grace period. Exit code 0 is a pass, 1 a fail, 2 inconclusive (no ME ID). A
+"refused" check passes only when the contract refuses with the error it should give; any other
+error, such as a dropped connection, stops the run instead.
 
 ## Run it (Windows PowerShell)
 
@@ -44,7 +46,15 @@ this run. Set `MIN_KYC_LEVEL` before `deploy` if the contract should refuse ME I
 level (default: any active ME ID).
 
 Config comes from the repo root `.env`, falling back to the testnet endpoints in `AGENTS.md`, as
-in Gate 0.
+in Gate 0. Besides the names in `.env.example`, these scripts read:
+
+| Variable | What it does |
+|---|---|
+| `GAS_PRICE` | Gas price, such as `2000umec`; read from the chain when empty |
+| `MIN_KYC_LEVEL` | Lowest KYC level `deploy` sets in the contract; unset means no minimum (any active ME ID) |
+| `PASSPORT_KEY_FILE` | Mnemonic file to use instead of `~/.config/arrhessa/lane-a.mnemonic` |
+| `SCALE`, `ONLY` | Divide the scenario amounts; run only the named scenarios |
+| `ARRHESSA_SCENARIOS`, `ARRHESSA_VECTORS` | Copies of the spec files, when this branch has none |
 
 ## Spec scenarios on testnet
 
@@ -68,16 +78,20 @@ about 25 minutes: one 10-minute wait inside the scenarios and one for the cleanu
 and withdraws every passport and sends the payees' MEC back to the owner.
 
 At full size the run locks about 26 MEC at once, plus gas. With less MEC, divide every amount by
-10 or 100 (the checks still hold). Start after 00:00 UTC and not within 45 minutes of the next
-midnight UTC (1 AM Lagos time), because the daily caps count per UTC day.
+10 or 100 (the checks still hold). Start after 00:00 UTC and not within 90 minutes of the next
+midnight UTC (11:30 PM Lagos time), because the daily caps count per UTC day and a run at
+SCALE=10 has taken 58 minutes.
+
+The scenarios make their own fresh contracts from the code id in `deployment.json`, so they need
+no deploy. To get a new build on chain, upgrade the deployed contract with `npm run migrate`
+(below). Don't run `npm run deploy` again: it makes a new contract at a new address and
+overwrites `deployment.json`, and Lane B uses the current address.
 
 ```powershell
 cd scripts\passport
 git pull
 npm ci
-npm run build      # the wasm now has settle and report_equivocation
-Copy-Item deployment.json deployment-basics.json   # keeps the record of the basics deploy
-npm run deploy     # new code id, overwrites deployment.json
+npm run build      # prints the wasm's sha256
 npm run selftest   # IOU signing matches the spec vectors; no chain, no wallet
 npm run scenarios  # or: $env:SCALE="10"; npm run scenarios
 ```
@@ -103,17 +117,23 @@ When a run stops early, its passports still hold MEC. To get it back:
 npm run cleanup
 ```
 
-`cleanup` finds every contract of the code id in `deployment.json`, revokes each passport of
-yours that still holds MEC, withdraws once the 10-minute grace period is over (so it can take
+`cleanup` finds every scenario contract of the code id in `deployment.json` and of the code ids
+it was upgraded from (`previousCodeIds`). It leaves the deployed contract itself alone, because
+its passports are real ones. It revokes each passport of yours that still holds MEC, not only
+passport 1, withdraws once the 10-minute grace period is over (so it can take
 10 to 15 minutes), and sends what is left in the payee addresses (#10 onwards) back to the
 owner. It saves `runs\cleanup-<time>.json` and prints the owner's balance before and after. It is
 safe to run again: a second run finds nothing to do.
 
-## Upgrade in place (0.2.0)
+## Upgrade in place (0.2.1)
 
-Version 0.2.0 adds two events to the contract, `wasm-passport_created` on create_passport and
+Version 0.2.0 added two events to the contract, `wasm-passport_created` on create_passport and
 `wasm-revoked` on revoke, as spec/contract-api.json describes them. The `wasm` attributes stay as
-they were. `npm run migrate` swaps the code of the contract in `deployment.json` for the new
+they were. Version 0.2.1 fixes what a code review found: a report of an equivocation no longer
+pays from the bond after the revoke grace period, and one that pays nothing no longer marks the
+payee's IOUs as settled, so a forged report can't stop honest IOUs from settling. `migrate` also
+refuses to go back to an older version, and `instantiate` refuses an empty denom.
+`npm run migrate` swaps the code of the contract in `deployment.json` for the new
 build: the address, the passports and the MEC they hold stay the same. Only the wallet that
 deployed it can do this, because it is the contract's admin.
 
@@ -128,8 +148,8 @@ npm run scenarios  # or: $env:SCALE="10"; npm run scenarios
 
 `migrate` prints the code id and version before and after, and stops without spending anything
 if this wallet isn't the admin or the build is the one already deployed. `deployment.json`
-keeps the same contract address, with the new `codeId`, the `migrateTx` and the old code ids in
-`previousCodeIds`. The scenarios run then makes fresh contracts from the new code id and checks
+keeps the same contract address, with the new `codeId`, the `migrateTx`, and the old code ids
+and store transactions in `previousCodeIds` and `previousStoreTxs`. The scenarios run then makes fresh contracts from the new code id and checks
 the two new events too, so it needs the spec version that expects them.
 
 In expected events the spec writes `withdraw_after` as `$block_time+600`: the runner fills in the
@@ -143,5 +163,16 @@ refuses newer wasm features. Local tests:
 
 ```powershell
 cd contracts\arrhessa-passport
-cargo +1.81.0 test --locked
+cargo +1.81.0 test --locked --no-fail-fast
+```
+
+`tests/scenarios.rs` and `arrhessa-iou`'s `tests/vectors.rs` read `spec/scenarios.json` and
+`spec/vectors.json`. Until `spec` is merged into `lane-a` they fail with a message saying so;
+`--no-fail-fast` still runs every other test file. To run them, check out the spec branch beside
+this one and point the variables at it:
+
+```powershell
+git worktree add ..\arrhessa-spec origin/spec-passport-events
+$env:ARRHESSA_SCENARIOS = "$PWD\..\arrhessa-spec\spec\scenarios.json"
+$env:ARRHESSA_VECTORS = "$PWD\..\arrhessa-spec\spec\vectors.json"
 ```

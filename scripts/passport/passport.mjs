@@ -230,6 +230,7 @@ async function cmdMigrate() {
     migrateTx: mig.transactionHash,
     migratedAt: new Date().toISOString(),
     previousCodeIds: [...(dep.previousCodeIds ?? []), dep.codeId],
+    previousStoreTxs: [...(dep.previousStoreTxs ?? []), dep.storeTx],
   };
   fs.writeFileSync(DEPLOYMENT, JSON.stringify(record, null, 2) + "\n");
   console.log(`saved ${path.relative(process.cwd(), DEPLOYMENT)}`);
@@ -317,32 +318,42 @@ async function sendTx(client, sender, msgs, fee) {
 }
 
 // Gives back what scenario passports hold: revoke each, withdraw once the grace periods end, then
-// sweep the scenario accounts back to the owner. Each item is { name, contract }.
-async function returnFunds({ items, ada, sweep, broadcast, reader, balance, log }) {
+// sweep the scenario accounts back to the owner. Each item is { name, contract }; every passport
+// the owner holds in that contract is handled (ids count up from 1 until one isn't found).
+async function returnFunds({ items, ada, sweep, broadcast, reader, balance, gasPrice, log }) {
   const left = [];
-  for (const it of items) {
-    let p;
-    try {
-      p = await reader.queryContractSmart(it.contract, { passport: { passport_id: "1" } });
-    } catch {
-      continue; // no passport here
-    }
-    if (p.owner !== ada || BigInt(p.budget_remaining) + BigInt(p.bond) === 0n) continue;
-    if (p.status !== "revoked") {
+  for (const contract of items) {
+    for (let n = 1; n <= MAX_CLEANUP_IDS; n++) {
+      const pid = String(n);
+      let p;
       try {
-        const { tx } = await broadcast(ada, [executeMsgOf(ada, it.contract, { revoke: { passport_id: "1" } })]);
-        log.push({ scenario: it.name, contract: it.contract, revokeTx: tx.transactionHash });
+        p = await reader.queryContractSmart(contract.contract, { passport: { passport_id: pid } });
       } catch {
-        // already revoked: a frozen passport shows as frozen
+        break; // no passport with this id, so none after it either
       }
+      if (p.owner !== ada || p.withdrawn || BigInt(p.budget_remaining) + BigInt(p.bond) === 0n) continue;
+      const it = { ...contract, id: pid, name: n === 1 ? contract.name : `${contract.name} passport ${pid}` };
+      if (p.status !== "revoked") {
+        try {
+          const { tx } = await broadcast(ada, [executeMsgOf(ada, it.contract, { revoke: { passport_id: pid } })]);
+          log.push({ scenario: it.name, contract: it.contract, revokeTx: tx.transactionHash });
+        } catch (e) {
+          // A frozen passport that was revoked earlier still shows as frozen: that one is fine.
+          if (!/passport is revoked/.test(String(e.message))) {
+            log.push({ scenario: it.name, contract: it.contract, error: `revoke: ${String(e.message).slice(0, 200)}` });
+            console.log(`  could not revoke ${it.name}: ${String(e.message).slice(0, 200)}`);
+            continue;
+          }
+        }
+      }
+      left.push(it);
     }
-    left.push(it);
   }
   if (left.length) console.log(`${left.length} passports hold MEC; withdraw opens 10 minutes after each revoke (and freeze)`);
   for (let tries = 0; left.length && tries < 160; tries++) {
     for (const it of [...left]) {
       try {
-        const { tx } = await broadcast(ada, [executeMsgOf(ada, it.contract, { withdraw: { passport_id: "1" } })]);
+        const { tx } = await broadcast(ada, [executeMsgOf(ada, it.contract, { withdraw: { passport_id: it.id } })]);
         log.push({ scenario: it.name, contract: it.contract, withdrawTx: tx.transactionHash });
         console.log(`  withdrew ${it.name} ${tx.transactionHash}`);
         left.splice(left.indexOf(it), 1);
@@ -359,11 +370,14 @@ async function returnFunds({ items, ada, sweep, broadcast, reader, balance, log 
       await sleep(15_000);
     }
   }
-  const sweepFee = { gas: "150000", amount: [{ denom: NET.denom, amount: "20000" }] };
+  // A bank send needs about 100000 gas; the fee follows GAS_PRICE like every other tx.
+  let feeAmount = BigInt(Math.ceil(SWEEP_GAS * gasPrice.amount.toFloatApproximation()));
+  if (feeAmount < MIN_FEE) feeAmount = MIN_FEE;
+  const sweepFee = { gas: String(SWEEP_GAS), amount: [{ denom: NET.denom, amount: feeAmount.toString() }] };
   for (const { name, address } of sweep) {
     const bal = await balance(address);
-    if (bal <= 20_000n) continue;
-    const amount = (bal - 20_000n).toString();
+    if (bal <= feeAmount) continue;
+    const amount = (bal - feeAmount).toString();
     try {
       const { tx } = await broadcast(address, [{ typeUrl: "/cosmos.bank.v1beta1.MsgSend", value: { fromAddress: address, toAddress: ada, amount: [{ denom: NET.denom, amount }] } }], sweepFee);
       log.push({ swept: name, amount, tx: tx.transactionHash });
@@ -397,12 +411,17 @@ async function cmdBasics() {
     txs[name] = tx.transactionHash;
     return tx;
   };
-  const refused = async (msg) => {
+  // A refusal counts only when the error is the contract's own, with the text it should give.
+  // Anything else (a dropped connection, an out-of-gas, another error) stops the run instead of
+  // passing as "refused".
+  const refused = async (msg, expected) => {
     try {
       await client.execute(owner.address, C, msg, "auto");
       return null;
     } catch (e) {
-      return String(e.message ?? e).slice(0, 300);
+      const text = String(e.message ?? e);
+      if (!text.includes(expected)) throw new Error(`expected the contract to refuse with "${expected}", got: ${text.slice(0, 300)}`);
+      return text.slice(0, 300);
     }
   };
   const passport = (id) => reader.queryContractSmart(C, { passport: { passport_id: id } });
@@ -415,7 +434,6 @@ async function cmdBasics() {
     return;
   }
   const startBalance = BigInt((await client.getBalance(owner.address, NET.denom)).amount);
-  const startContract = BigInt((await client.getBalance(C, NET.denom)).amount);
 
   // P1 create_passport, checked against the owner's ME ID.
   const total = (BigInt(AMOUNTS.budget) + BigInt(AMOUNTS.bond)).toString();
@@ -441,7 +459,7 @@ async function cmdBasics() {
   check("P1 create_passport: passport holds the owner's ME ID, funds and limits", Boolean(id) &&
     p.owner === owner.address && p.owner_did === me.did && p.kyc_level === String(me.kyc_level) && p.status === "active" &&
     p.budget_remaining === AMOUNTS.budget && p.bond === AMOUNTS.bond && p.agent_pubkey === b64(agent.pubkey) && p.allowed.length === 2 &&
-    eventsOf(created, "wasm-settled").length === 0, { tx: created.transactionHash, passport: p, rest_me_id: me });
+    eventsOf(created, "wasm-passport_created")[0]?.passport_id === id, { tx: created.transactionHash, passport: p, rest_me_id: me });
 
   // P2 passport_by_did lists it.
   const byDid = await reader.queryContractSmart(C, { passport_by_did: { did: me.did } });
@@ -464,7 +482,7 @@ async function cmdBasics() {
   // P4 set_caps, and a bad pair is refused.
   const caps = await exec("set_caps", { set_caps: { passport_id: id, per_call_cap: "200000", daily_cap: "800000" } });
   p = await passport(id);
-  const badCaps = await refused({ set_caps: { passport_id: id, per_call_cap: "3", daily_cap: "2" } });
+  const badCaps = await refused({ set_caps: { passport_id: id, per_call_cap: "3", daily_cap: "2" } }, "daily_cap must be at least per_call_cap");
   check("P4 set_caps: caps change, and a daily cap below the per-call cap is refused",
     p.per_call_cap === "200000" && p.daily_cap === "800000" && Boolean(badCaps), { tx: caps.transactionHash, refused: badCaps });
 
@@ -477,10 +495,10 @@ async function cmdBasics() {
     { tx: list.transactionHash, verify_a: { allowed: vA.payee_allowed, allowance: vA.payee_allowance }, verify_b: { allowed: vB.payee_allowed } });
 
   // P6 withdraw is refused before revoke; revoke; withdraw is refused during the grace period.
-  const early = await refused({ withdraw: { passport_id: id } });
+  const early = await refused({ withdraw: { passport_id: id } }, "not revoked");
   const rv = await exec("revoke", { revoke: { passport_id: id } });
   const opensAfter = Number(eventsOf(rv, "wasm")[0]?.withdraw_after);
-  const inGrace = await refused({ withdraw: { passport_id: id } });
+  const inGrace = await refused({ withdraw: { passport_id: id } }, "withdraw opens at");
   p = await passport(id);
   check("P6 revoke: status revoked; withdraw refused before revoke and during the grace period",
     p.status === "revoked" && Boolean(early) && Boolean(inGrace), { tx: rv.transactionHash, before_revoke: early, in_grace: inGrace });
@@ -497,11 +515,16 @@ async function cmdBasics() {
   const w = await exec("withdraw", { withdraw: { passport_id: id } });
   const ev = eventsOf(w, "wasm-withdrawn")[0] ?? {};
   p = await passport(id);
-  const endContract = BigInt((await client.getBalance(C, NET.denom)).amount);
+  // What this withdraw moved from the contract to the owner. The contract's own balance can't be
+  // compared: others may use the deployed contract while this runs.
+  const returned = eventsOf(w, "transfer")
+    .filter((t) => t.sender === C && t.recipient === owner.address)
+    .reduce((sum, t) => sum + BigInt(String(t.amount).replace(NET.denom, "")), 0n);
+  const owed = BigInt(plus(AMOUNTS.budget)) + BigInt(plus(AMOUNTS.bond));
   check("P7 withdraw: remaining budget and bond go back to the owner",
-    ev.budget === plus(AMOUNTS.budget) && ev.bond === plus(AMOUNTS.bond) && p.budget_remaining === "0" && p.bond === "0" && endContract === startContract,
-    { tx: w.transactionHash, event: ev, contract_balance_before: String(startContract), contract_balance_after: String(endContract) });
-  const again = await refused({ withdraw: { passport_id: id } });
+    ev.budget === plus(AMOUNTS.budget) && ev.bond === plus(AMOUNTS.bond) && p.budget_remaining === "0" && p.bond === "0" && returned === owed,
+    { tx: w.transactionHash, event: ev, returned_to_owner: returned.toString(), expected: owed.toString() });
+  const again = await refused({ withdraw: { passport_id: id } }, "already withdrawn");
   check("P8 withdraw twice: refused", Boolean(again), { refused: again });
 
   const endBalance = BigInt((await client.getBalance(owner.address, NET.denom)).amount);
@@ -547,6 +570,10 @@ async function cmdBasics() {
 
 const SCENARIO_ACCOUNT_BASE = 10;
 const GRACE = 600; // the contract's grace period after revoke or freeze, in seconds
+const MAX_CLEANUP_IDS = 50; // passports per contract that cleanup looks at
+const SWEEP_GAS = 150_000;
+// The scenarios must finish inside one UTC day; the recorded SCALE=10 run took 58 minutes.
+const MIDNIGHT_GUARD_MINUTES = 90;
 const MIN_FEE = 10_000n;
 const GAS_PER_SENDER_TX = 100_000n; // umec of gas money per transaction a scenario account sends
 const AMOUNT_KEYS = new Set([
@@ -580,7 +607,12 @@ function iouBytes({ chainId, contract, passportId, payee, cumulative, seq }) {
     len.writeUInt16BE(b.length);
     return Buffer.concat([len, b]);
   };
-  const u = (v, bytes) => Buffer.from(BigInt(v).toString(16).padStart(bytes * 2, "0"), "hex");
+  const u = (v, bytes) => {
+    if (!/^\d+$/.test(String(v))) throw new Error(`IOU number ${v} is not a whole number`);
+    const n = BigInt(v);
+    if (n >= 1n << BigInt(8 * bytes)) throw new Error(`IOU number ${v} does not fit in ${bytes} bytes`);
+    return Buffer.from(n.toString(16).padStart(bytes * 2, "0"), "hex");
+  };
   return Buffer.concat([Buffer.from("ARRHESSA-IOU-v1"), str(chainId), str(contract), u(passportId, 8), str(payee), u(cumulative, 16), u(seq, 8)]);
 }
 
@@ -670,7 +702,7 @@ async function cmdScenarios() {
   // The daily cap counts per UTC day, so the run must not cross midnight UTC.
   const startTime = await blockTime(reader);
   const toMidnight = 86_400 - (startTime % 86_400);
-  if (toMidnight < 45 * 60) {
+  if (toMidnight < MIDNIGHT_GUARD_MINUTES * 60) {
     throw new Error(`it is ${Math.floor(toMidnight / 60)} minutes to midnight UTC on chain; the daily caps need the run inside one UTC day. Start after 00:00 UTC.`);
   }
 
@@ -713,8 +745,13 @@ async function cmdScenarios() {
   const runs = scenarios.map((s, k) => {
     const names = { ada, summarise: accs[1 + 4 * k].address, translate: accs[2 + 4 * k].address, stranger: accs[3 + 4 * k].address, reporter: accs[4 + 4 * k].address };
     let v = 0;
+    let graceStarted = false;
     const steps = s.steps.map((st) => {
+      if (st.execute?.msg?.revoke || (st.expect_events ?? []).some((e) => e.type === "frozen" || e.type === "wasm-frozen")) graceStarted = true;
       if (st.advance_seconds !== undefined) {
+        // The runner can only wait for real time to pass a grace period that started earlier in
+        // the scenario; any other jump in time (a new UTC day, say) it can't make on a live chain.
+        if (!graceStarted) throw new Error(`scenario ${s.name} skips ${st.advance_seconds}s with no revoke or freeze before it; this runner can't do that on a live chain`);
         v += st.advance_seconds;
         return null;
       }
@@ -958,6 +995,7 @@ async function cmdScenarios() {
     broadcast,
     reader,
     balance,
+    gasPrice,
     log: record.cleanup,
   });
   save();
@@ -999,8 +1037,16 @@ async function cmdCleanup() {
   };
   const mec = (u) => `${(Number(u) / 1e8).toFixed(4)} MEC`;
   const start = await balance(ada);
-  const contracts = await reader.getContracts(dep.codeId);
-  console.log(`code ${dep.codeId} has ${contracts.length} contracts; owner ${ada} has ${mec(start)}`);
+  // Scenario contracts of the deployed code and of every code it was upgraded from. The deployed
+  // contract itself is left alone: its passports are real ones that Lane B's demo uses.
+  const codeIds = [...new Set([dep.codeId, ...(dep.previousCodeIds ?? [])])];
+  const contracts = [];
+  for (const codeId of codeIds) {
+    const found = (await reader.getContracts(codeId)).filter((c) => c !== dep.contract);
+    console.log(`code ${codeId}: ${found.length} scenario contracts`);
+    contracts.push(...found);
+  }
+  console.log(`owner ${ada} has ${mec(start)}; skipping the deployed contract ${dep.contract}`);
   const log = [];
   await returnFunds({
     items: contracts.map((c, i) => ({ name: `contract ${i + 1}`, contract: c })),
@@ -1009,12 +1055,13 @@ async function cmdCleanup() {
     broadcast,
     reader,
     balance,
+    gasPrice,
     log,
   });
   const end = await balance(ada);
   fs.mkdirSync(RUNS, { recursive: true });
   const out = path.join(RUNS, `cleanup-${new Date().toISOString().replace(/[:.]/g, "-")}.json`);
-  fs.writeFileSync(out, JSON.stringify({ run: "cleanup", chainId: NET.chainId, codeId: dep.codeId, owner: ada, before: start.toString(), after: end.toString(), log }, null, 2) + "\n");
+  fs.writeFileSync(out, JSON.stringify({ run: "cleanup", chainId: NET.chainId, codeIds, owner: ada, before: start.toString(), after: end.toString(), log }, null, 2) + "\n");
   const failed = log.filter((l) => l.error || l.sweep_failed).length;
   console.log(`\ncleanup ${failed ? `done with ${failed} problems (see the record)` : "done"}: owner balance ${mec(start)} -> ${mec(end)}`);
   console.log(`saved ${path.relative(process.cwd(), out)}`);

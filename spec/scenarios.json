@@ -4,6 +4,7 @@
     "Names (ada, summarise, ...) stand for addresses; a runner substitutes real ones, and its own passport id for \"1\".",
     "A step is execute (sender, optional funds, msg) or advance_seconds. Runners sign each IOU with test_agent_private_key_hex and fill in $agent_pubkey.",
     "expect_events lists every event, in order. expect_error means the message fails and changes nothing.",
+    "In expected events, \"$block_time+N\" stands for the block time of that step's transaction, in unix seconds, plus N.",
     "Start each scenario from a fresh contract, with block time at least 1 hour before the next UTC midnight."
   ],
   "config": {
@@ -45,7 +46,19 @@
               }
             }
           },
-          "expect_events": []
+          "expect_events": [
+            {
+              "type": "passport_created",
+              "attributes": {
+                "passport_id": "1",
+                "owner": "ada",
+                "owner_did": "2612110000001",
+                "kyc_level": "1",
+                "budget": "100000000",
+                "bond": "200000000"
+              }
+            }
+          ]
         },
         {
           "execute": {
@@ -197,7 +210,19 @@
               }
             }
           },
-          "expect_events": []
+          "expect_events": [
+            {
+              "type": "passport_created",
+              "attributes": {
+                "passport_id": "1",
+                "owner": "ada",
+                "owner_did": "2612110000001",
+                "kyc_level": "1",
+                "budget": "100000000",
+                "bond": "200000000"
+              }
+            }
+          ]
         },
         {
           "execute": {
@@ -312,7 +337,19 @@
               }
             }
           },
-          "expect_events": []
+          "expect_events": [
+            {
+              "type": "passport_created",
+              "attributes": {
+                "passport_id": "1",
+                "owner": "ada",
+                "owner_did": "2612110000001",
+                "kyc_level": "1",
+                "budget": "100000000",
+                "bond": "200000000"
+              }
+            }
+          ]
         },
         {
           "execute": {
@@ -323,7 +360,16 @@
               }
             }
           },
-          "expect_events": []
+          "expect_events": [
+            {
+              "type": "revoked",
+              "attributes": {
+                "passport_id": "1",
+                "owner": "ada",
+                "withdraw_after": "$block_time+600"
+              }
+            }
+          ]
         },
         {
           "advance_seconds": 600
@@ -436,7 +482,19 @@
               }
             }
           },
-          "expect_events": []
+          "expect_events": [
+            {
+              "type": "passport_created",
+              "attributes": {
+                "passport_id": "1",
+                "owner": "ada",
+                "owner_did": "2612110000001",
+                "kyc_level": "1",
+                "budget": "3000000",
+                "bond": "200000000"
+              }
+            }
+          ]
         },
         {
           "execute": {
@@ -562,7 +620,19 @@
               }
             }
           },
-          "expect_events": []
+          "expect_events": [
+            {
+              "type": "passport_created",
+              "attributes": {
+                "passport_id": "1",
+                "owner": "ada",
+                "owner_did": "2612110000001",
+                "kyc_level": "1",
+                "budget": "100000000",
+                "bond": "200000000"
+              }
+            }
+          ]
         },
         {
           "execute": {
@@ -732,7 +802,19 @@
               }
             }
           },
-          "expect_events": []
+          "expect_events": [
+            {
+              "type": "passport_created",
+              "attributes": {
+                "passport_id": "1",
+                "owner": "ada",
+                "owner_did": "2612110000001",
+                "kyc_level": "1",
+                "budget": "100000000",
+                "bond": "200000000"
+              }
+            }
+          ]
         },
         {
           "execute": {
@@ -1048,7 +1130,19 @@
               }
             }
           },
-          "expect_events": []
+          "expect_events": [
+            {
+              "type": "passport_created",
+              "attributes": {
+                "passport_id": "1",
+                "owner": "ada",
+                "owner_did": "2612110000001",
+                "kyc_level": "1",
+                "budget": "100000000",
+                "bond": "200000000"
+              }
+            }
+          ]
         },
         {
           "execute": {
@@ -1212,7 +1306,19 @@
               }
             }
           },
-          "expect_events": []
+          "expect_events": [
+            {
+              "type": "passport_created",
+              "attributes": {
+                "passport_id": "1",
+                "owner": "ada",
+                "owner_did": "2612110000001",
+                "kyc_level": "1",
+                "budget": "100000000",
+                "bond": "200000000"
+              }
+            }
+          ]
         },
         {
           "execute": {
@@ -1273,7 +1379,16 @@
               }
             }
           },
-          "expect_events": []
+          "expect_events": [
+            {
+              "type": "revoked",
+              "attributes": {
+                "passport_id": "1",
+                "owner": "ada",
+                "withdraw_after": "$block_time+600"
+              }
+            }
+          ]
         },
         {
           "execute": {
@@ -1451,7 +1566,19 @@
               }
             }
           },
-          "expect_events": []
+          "expect_events": [
+            {
+              "type": "passport_created",
+              "attributes": {
+                "passport_id": "1",
+                "owner": "ada",
+                "owner_did": "2612110000001",
+                "kyc_level": "1",
+                "budget": "100000000",
+                "bond": "200000000"
+              }
+            }
+          ]
         },
         {
           "execute": {

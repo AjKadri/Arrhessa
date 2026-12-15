@@ -2,8 +2,9 @@
 
 import { useRef, useState, type FormEvent } from "react";
 import type { Passport } from "@arrhessa/core";
-import { agentPassport, arrhessaFetch, indexedDbStore } from "@arrhessa/sdk";
+import { agentPassport, arrhessaFetch } from "@arrhessa/sdk";
 import { API_URL } from "../../lib/config.ts";
+import { store } from "../../lib/agent-store.ts";
 import { contractClient, contractIds } from "../../lib/contract.ts";
 import { load } from "../../lib/db.ts";
 
@@ -13,8 +14,6 @@ export interface Api {
   payee: string;
   price: string;
 }
-
-const store = indexedDbStore();
 
 /** One paid call by the passport's agent, signed with the key kept in this browser. */
 export function TryCall({ passport, apis }: { passport: Passport; apis: Api[] }) {

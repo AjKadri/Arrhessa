@@ -7,6 +7,7 @@ import { contractClient } from "../../lib/contract.ts";
 import { save } from "../../lib/db.ts";
 import { FeedList } from "../../lib/feed.tsx";
 import type { Wallet } from "../../lib/wallet.ts";
+import { Playground } from "./playground.tsx";
 import { TryCall, type Api } from "./try-call.tsx";
 
 const toBase64 = (bytes: Uint8Array) => btoa(String.fromCharCode(...bytes));
@@ -173,6 +174,7 @@ export function Passports({ wallet, did }: { wallet: Wallet; did: string }) {
               </button>
               <p>Withdraw works 10 minutes after revoking, so APIs can collect what they earned.</p>
               {p.status === "active" && apis && <TryCall passport={p} apis={apis} />}
+              {p.status === "active" && apis && <Playground passport={p} apis={apis} />}
             </>
           )}
           <h3>Live feed</h3>
@@ -199,7 +201,7 @@ export function Passports({ wallet, did }: { wallet: Wallet; did: string }) {
                 ["budget", "Budget (MEC)", "0.05"],
                 ["bond", "Bond (MEC)", "0.04"],
                 ["per_call_cap", "Most per call (MEC)", "0.01"],
-                ["daily_cap", "Most per day (MEC)", "0.03"],
+                ["daily_cap", "Most per day (MEC)", "0.05"],
               ].map(([name, text, value]) => (
                 <label key={name}>
                   {text}
@@ -216,7 +218,7 @@ export function Passports({ wallet, did }: { wallet: Wallet; did: string }) {
                     Allowance: most unpaid credit (MEC)
                     <input
                       name={`allowance-${api.payee}`}
-                      defaultValue="0.02"
+                      defaultValue="0.04"
                       inputMode="decimal"
                       required
                     />

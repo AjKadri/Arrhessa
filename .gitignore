@@ -32,3 +32,4 @@ HANDOFF.md
 .data/
 next-env.d.ts
 docs/evidence/*.mp4
+DESIGN-LANDING.md

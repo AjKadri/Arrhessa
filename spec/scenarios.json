@@ -1537,7 +1537,7 @@
     },
     {
       "name": "stolen_key_big_seq_jump",
-      "description": "A stolen key jumps seq to claim the whole bond for a listed payee: each settlement takes at most the allowance, and nothing once the DID is frozen.",
+      "description": "A stolen key jumps seq to claim the whole bond for a listed payee: each settlement takes at most the allowance, and nothing once the DID is frozen. A frozen DID counts no more strikes.",
       "initial_wallets": {
         "ada": "300000000"
       },
@@ -1766,15 +1766,6 @@
                 "cumulative_amount": "4000000000000",
                 "reason": "over_daily_cap"
               }
-            },
-            {
-              "type": "strike",
-              "attributes": {
-                "passport_id": "1",
-                "owner_did": "2612110000001",
-                "reason": "over_daily_cap",
-                "strikes": "4"
-              }
             }
           ]
         }
@@ -1785,7 +1776,7 @@
           "budget_remaining": "100000000",
           "bond": "185000000",
           "spent_today": "0",
-          "strikes": 4
+          "strikes": 3
         },
         "wallets": {
           "ada": "0",

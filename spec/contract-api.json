@@ -245,7 +245,7 @@
                 "iou"
               ],
               "additionalProperties": false,
-              "description": "Anyone may submit; funds go to the payee. A violation does not error. PENDING Lane A sign-off: unlisted payee: `refused` and `strike`, nothing paid. Over the per-call cap: pays up to (seq - settled_seq) * per_call_cap and refuses the rest, with a `strike`. Over the daily cap or the budget: nothing from the budget, `strike`, and that amount is slashed from the bond. Each closes the IOU. One settlement slashes at most the payee's allowance from the bond (an unlisted payee's is zero). Once the owner's DID is frozen, nothing more is paid from the bond, including during the grace period; the settlement that causes the freeze still slashes."
+              "description": "Anyone may submit; funds go to the payee. A violation does not error. PENDING Lane A sign-off: unlisted payee: `refused` and `strike`, nothing paid. Over the per-call cap: pays up to (seq - settled_seq) * per_call_cap and refuses the rest, with a `strike`. Over the daily cap or the budget: nothing from the budget, `strike`, and that amount is slashed from the bond. Each closes the IOU. One settlement slashes at most the payee's allowance from the bond (an unlisted payee's is zero). Once the owner's DID is frozen, nothing more is paid from the bond, including during the grace period; the settlement that causes the freeze still slashes. Once the DID is frozen, a violation is still refused and still closes the IOU, but records no strike: the count stays at the strike that froze it."
             }
           },
           "required": [
@@ -582,7 +582,7 @@
             "strikes"
           ],
           "additionalProperties": false,
-          "description": "A strike was recorded against the owner's DID. `reason` is a RefusalReason or `equivocation`. Emitted by the contract as `wasm-strike`."
+          "description": "A strike was recorded against the owner's DID. `reason` is a RefusalReason or `equivocation`. Not emitted once the DID is frozen, so `strikes` never goes past the freeze threshold. Emitted by the contract as `wasm-strike`."
         },
         "slashed": {
           "type": "object",

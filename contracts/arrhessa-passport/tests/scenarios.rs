@@ -140,7 +140,19 @@ impl Run {
 
 type Events = Vec<(String, BTreeMap<String, String>)>;
 
-fn expected_events(run: &Run, step: &Value) -> Events {
+/// The spec writes "$block_time+N" for the step's block time in unix seconds plus N.
+fn at_block_time(value: &str, now: u64) -> String {
+    match value.strip_prefix("$block_time") {
+        Some("") => now.to_string(),
+        Some(rest) => match rest.strip_prefix('+').and_then(|n| n.parse::<u64>().ok()) {
+            Some(n) => (now + n).to_string(),
+            None => panic!("can't read the placeholder {value}"),
+        },
+        None => value.to_string(),
+    }
+}
+
+fn expected_events(run: &Run, step: &Value, now: u64) -> Events {
     step["expect_events"]
         .as_array()
         .map(|evs| {
@@ -153,7 +165,7 @@ fn expected_events(run: &Run, step: &Value) -> Events {
                             .as_object()
                             .unwrap()
                             .iter()
-                            .map(|(k, v)| (k.clone(), v.as_str().unwrap().to_string()))
+                            .map(|(k, v)| (k.clone(), at_block_time(v.as_str().unwrap(), now)))
                             .collect(),
                     )
                 })
@@ -178,6 +190,7 @@ fn run_scenario(file: &Value, scenario: &Value) -> Result<(), String> {
             .map(|f| f.as_str().unwrap().parse().unwrap())
             .unwrap_or(0);
         let msg = run.message(&ex["msg"]);
+        let now = run.suite.app.block_info().time.seconds();
         let res = run.suite.exec(&sender, &msg, funds);
         if step.get("expect_error").and_then(Value::as_bool) == Some(true) {
             if let Ok(r) = res {
@@ -193,7 +206,7 @@ fn run_scenario(file: &Value, scenario: &Value) -> Result<(), String> {
             .into_iter()
             .map(|(t, a)| (t, a.into_iter().collect()))
             .collect();
-        let want = expected_events(&run, step);
+        let want = expected_events(&run, step, now);
         if got != want {
             return Err(format!("{here}: events\n  got  {got:?}\n  want {want:?}"));
         }

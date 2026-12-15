@@ -9,6 +9,9 @@ pub enum ContractError {
     #[error("{0}")]
     Overflow(#[from] OverflowError),
 
+    #[error("can't migrate from contract {from}: only an earlier arrhessa-passport")]
+    WrongMigration { from: String },
+
     #[error("only the passport's owner can do this")]
     NotOwner,
 

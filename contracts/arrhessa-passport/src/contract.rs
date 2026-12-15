@@ -43,8 +43,18 @@ pub fn instantiate(
 
 #[cfg_attr(not(feature = "library"), entry_point)]
 pub fn migrate(deps: DepsMut, _env: Env, _msg: MigrateMsg) -> Result<Response, ContractError> {
+    // Only an earlier passport contract may become this one: its storage is what we read.
+    let previous = cw2::get_contract_version(deps.storage)?;
+    if previous.contract != CONTRACT_NAME {
+        return Err(ContractError::WrongMigration {
+            from: previous.contract,
+        });
+    }
     cw2::set_contract_version(deps.storage, CONTRACT_NAME, CONTRACT_VERSION)?;
-    Ok(Response::new().add_attribute("action", "migrate"))
+    Ok(Response::new()
+        .add_attribute("action", "migrate")
+        .add_attribute("from_version", previous.version)
+        .add_attribute("to_version", CONTRACT_VERSION))
 }
 
 #[cfg_attr(not(feature = "library"), entry_point)]
@@ -259,12 +269,21 @@ fn create_passport(
     PASSPORTS.save(deps.storage, id, &p)?;
     DID_PASSPORTS.save(deps.storage, (&me.did, id), &())?;
 
-    // No custom event: spec/scenarios.json expects none for create_passport.
+    // The `wasm` attributes stay for readers that used them before passport_created existed.
     Ok(Response::new()
         .add_attribute("action", "create_passport")
         .add_attribute("passport_id", id.to_string())
-        .add_attribute("owner", info.sender)
-        .add_attribute("owner_did", me.did))
+        .add_attribute("owner", info.sender.as_str())
+        .add_attribute("owner_did", me.did.as_str())
+        .add_event(
+            Event::new("passport_created")
+                .add_attribute("passport_id", id.to_string())
+                .add_attribute("owner", info.sender)
+                .add_attribute("owner_did", me.did)
+                .add_attribute("kyc_level", me.kyc_level.to_string())
+                .add_attribute("budget", budget.to_string())
+                .add_attribute("bond", bond.to_string()),
+        ))
 }
 
 fn deposit(
@@ -352,12 +371,16 @@ fn revoke(deps: DepsMut, env: Env, info: MessageInfo, id: u64) -> Result<Respons
     }
     p.revoked_at = Some(env.block.time);
     PASSPORTS.save(deps.storage, id, &p)?;
+    let withdraw_after = (env.block.time.seconds() + GRACE_SECONDS).to_string();
     Ok(Response::new()
         .add_attribute("action", "revoke")
         .add_attribute("passport_id", id.to_string())
-        .add_attribute(
-            "withdraw_after",
-            (env.block.time.seconds() + GRACE_SECONDS).to_string(),
+        .add_attribute("withdraw_after", withdraw_after.as_str())
+        .add_event(
+            Event::new("revoked")
+                .add_attribute("passport_id", id.to_string())
+                .add_attribute("owner", p.owner)
+                .add_attribute("withdraw_after", withdraw_after),
         ))
 }
 

@@ -27,8 +27,21 @@ fn create_passport_reads_the_owner_me_id() {
     let ada = s.ada.clone();
     let msg = s.standard_create();
     let res = s.exec(&ada, &msg, 300_000_000).unwrap();
-    // The scenarios expect no custom events from create_passport.
-    assert!(custom_events(&res).is_empty());
+    assert_eq!(
+        custom_events(&res),
+        vec![(
+            "passport_created".to_string(),
+            vec![
+                ("passport_id".to_string(), "1".to_string()),
+                ("owner".to_string(), ada.to_string()),
+                ("owner_did".to_string(), ADA_DID.to_string()),
+                ("kyc_level".to_string(), "1".to_string()),
+                ("budget".to_string(), "100000000".to_string()),
+                ("bond".to_string(), "200000000".to_string()),
+            ]
+        )]
+    );
+    // The older `wasm` attributes stay for readers that use them.
     assert_eq!(attr(&res, "wasm", "passport_id"), "1");
     assert_eq!(attr(&res, "wasm", "owner_did"), ADA_DID);
 
@@ -445,8 +458,21 @@ fn revoke_then_withdraw_after_the_grace_period() {
 
     assert!(err_text(s.exec(&ada, &w, 0).unwrap_err()).contains("not revoked"));
     assert!(err_text(s.exec(&stranger, &r, 0).unwrap_err()).contains("only the passport's owner"));
+    let revoked_at = s.app.block_info().time.seconds();
     let res = s.exec(&ada, &r, 0).unwrap();
-    assert!(custom_events(&res).is_empty());
+    let withdraw_after = (revoked_at + 600).to_string();
+    assert_eq!(
+        custom_events(&res),
+        vec![(
+            "revoked".to_string(),
+            vec![
+                ("passport_id".to_string(), "1".to_string()),
+                ("owner".to_string(), ada.to_string()),
+                ("withdraw_after".to_string(), withdraw_after.clone()),
+            ]
+        )]
+    );
+    assert_eq!(attr(&res, "wasm", "withdraw_after"), withdraw_after);
     assert_eq!(s.passport(pid).status, Status::Revoked);
     assert!(err_text(s.exec(&ada, &r, 0).unwrap_err()).contains("revoked"));
     assert!(err_text(s.exec(&stranger, &w, 0).unwrap_err()).contains("only the passport's owner"));

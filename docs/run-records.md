@@ -1,7 +1,7 @@
 # Run records
 
 Everything here happened on the ME testnet (`mechain_400-1`), on the deployed contract
-`me1uhezckzgw0n6yzqth4vej6rtamrq0ytw4r9ar7jnsykn6k300lmsky58y2` (code 185; runs before Dec 17 used code 145). Each hash opens on the
+`me1uhezckzgw0n6yzqth4vej6rtamrq0ytw4r9ar7jnsykn6k300lmsky58y2` (code 185; the contract moved from code 145 to 185 on Dec 15 at 17:59 UTC, so records from before then ran on 145). Each hash opens on the
 explorer at `https://www.explorer-testnet.me/transactions/<hash>`.
 
 ## Headline: a new user, from nothing to a slash, in under three minutes

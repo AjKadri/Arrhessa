@@ -35,9 +35,9 @@ import {
 } from "./plan.ts";
 
 const env = process.env;
-const REST = env.REST_URL ?? "https://beta-hub-1317.explorer-testnet.me";
-const API_URL = env.API_URL ?? "http://localhost:8788";
-const data = resolve(env.DEMO_AGENT_DIR ?? ".data/demo-agent");
+const REST = env.REST_URL || "https://beta-hub-1317.explorer-testnet.me";
+const API_URL = env.API_URL || "http://localhost:8788";
+const data = resolve(env.DEMO_AGENT_DIR || ".data/demo-agent");
 mkdirSync(data, { recursive: true });
 
 const toBase64 = (bytes: Uint8Array) => Buffer.from(bytes).toString("base64");
@@ -54,14 +54,14 @@ const KEEP_IN_WALLET = mec("1");
 const ROGUE = { budget: mec("0.03"), bond: mec("0.04"), perCall: mec("0.01"), daily: mec("0.1") };
 
 const schedule: Schedule = (() => {
-  const [activeFrom, activeTo] = hours(env.ACTIVE_HOURS_UTC ?? "7-18");
+  const [activeFrom, activeTo] = hours(env.ACTIVE_HOURS_UTC || "7-18");
   return {
     ...DEFAULT_SCHEDULE,
-    callsPerHour: Number(env.CALLS_PER_HOUR ?? DEFAULT_SCHEDULE.callsPerHour),
+    callsPerHour: Number(env.CALLS_PER_HOUR || DEFAULT_SCHEDULE.callsPerHour),
     activeFrom,
     activeTo,
-    rogueHour: Number(env.ROGUE_HOUR_UTC ?? DEFAULT_SCHEDULE.rogueHour),
-    rogueMaxStrikes: Number(env.ROGUE_MAX_STRIKES ?? DEFAULT_SCHEDULE.rogueMaxStrikes),
+    rogueHour: Number(env.ROGUE_HOUR_UTC || DEFAULT_SCHEDULE.rogueHour),
+    rogueMaxStrikes: Number(env.ROGUE_MAX_STRIKES || DEFAULT_SCHEDULE.rogueMaxStrikes),
   };
 })();
 

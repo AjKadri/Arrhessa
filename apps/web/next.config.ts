@@ -7,7 +7,7 @@ const config: NextConfig = {
   experimental: { agentUpgrade: false },
   env: {
     // "chain", or "mock" for the simulation. Read at build time.
-    NEXT_PUBLIC_CONTRACT_MODE: process.env.CONTRACT_MODE ?? "chain",
+    NEXT_PUBLIC_CONTRACT_MODE: process.env.CONTRACT_MODE || "chain",
   },
 };
 

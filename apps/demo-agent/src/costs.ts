@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { formatMec } from "@arrhessa/core";
 
-const file = resolve(process.env.DEMO_AGENT_DIR ?? ".data/demo-agent", "costs.jsonl");
+const file = resolve(process.env.DEMO_AGENT_DIR || ".data/demo-agent", "costs.jsonl");
 const rows = readFileSync(file, "utf8")
   .trim()
   .split("\n")

@@ -1,0 +1,1179 @@
+{
+  "run": "spec scenarios through packages/chain",
+  "chainId": "mechain_400-1",
+  "codeId": 185,
+  "owner": "me1eh6vhlems6pvht3fa88p7n5qc4zv3syc8su4nn",
+  "ownerDid": "2612141125025",
+  "scale": "100",
+  "startedAt": "2026-12-17T11:36:25.955Z",
+  "result": "PASS",
+  "funding": [
+    "57465FDD23F0347BF52C95DF6A01D1EBFA7EF0BFC2CA84DBFC41E8B0AE2F8582"
+  ],
+  "scenarios": [
+    {
+      "name": "happy_path",
+      "result": "PASS",
+      "contract": "me1l2pzktpw8yakmzr00fskac2re753vgsqdyt7q2tfh2jzvj8k6r8sqy298p",
+      "instantiateTx": "10B262CC24CF06AC1813AEC98161705600A4CF740B6D93B3207A258BB47D6B08",
+      "steps": [
+        {
+          "step": 1,
+          "sender": "ada",
+          "sentBy": "ada",
+          "msg": "create_passport",
+          "tx": "D5C9FE7A3F0352A6D10BC39CA8A2E51AADE3796B8CADE547FE7BD91545518698",
+          "events": [
+            {
+              "type": "passport_created",
+              "attributes": {
+                "passport_id": "1",
+                "owner": "me1eh6vhlems6pvht3fa88p7n5qc4zv3syc8su4nn",
+                "owner_did": "2612141125025",
+                "kyc_level": "1",
+                "budget": "1000000",
+                "bond": "2000000"
+              }
+            }
+          ]
+        },
+        {
+          "step": 2,
+          "sender": "summarise",
+          "sentBy": "ada",
+          "msg": "settle",
+          "tx": "51483A3CA75A4855873F59C69D28911601EA382F1D0EF2228E987CB65CB5E819",
+          "events": [
+            {
+              "type": "settled",
+              "attributes": {
+                "passport_id": "1",
+                "payee": "me1f5ct4acnyl3z7ddl0ujvnqxzcynd9fzxt5pqqa",
+                "seq": "3",
+                "cumulative_amount": "30000",
+                "paid": "30000",
+                "budget_remaining": "970000"
+              }
+            }
+          ]
+        },
+        {
+          "step": 3,
+          "sender": "translate",
+          "sentBy": "ada",
+          "msg": "settle",
+          "tx": "D0915F3CA2D0C1B8C8D51D9B47843C9EF7E65833824384B9BEA639E31CEE2109",
+          "events": [
+            {
+              "type": "settled",
+              "attributes": {
+                "passport_id": "1",
+                "payee": "me14tw9rnlg9zzew0r9c0kc97dr8lltu7uw08r7lj",
+                "seq": "2",
+                "cumulative_amount": "20000",
+                "paid": "20000",
+                "budget_remaining": "950000"
+              }
+            }
+          ]
+        },
+        {
+          "step": 4,
+          "sender": "summarise",
+          "sentBy": "ada",
+          "msg": "settle",
+          "tx": "B1D240C6AFB215245E210968CE26A130F4FDA29ADD3E62A9FD4EA480154D73BC",
+          "events": []
+        },
+        {
+          "step": 5,
+          "sender": "summarise",
+          "sentBy": "ada",
+          "msg": "settle",
+          "tx": "8CDDAD523B6E2A81C7A27E6AEE2D69AE908988ED1A6F3F36FF1EB72CECE49D4B",
+          "events": [
+            {
+              "type": "settled",
+              "attributes": {
+                "passport_id": "1",
+                "payee": "me1f5ct4acnyl3z7ddl0ujvnqxzcynd9fzxt5pqqa",
+                "seq": "5",
+                "cumulative_amount": "50000",
+                "paid": "20000",
+                "budget_remaining": "930000"
+              }
+            }
+          ]
+        }
+      ],
+      "failures": []
+    },
+    {
+      "name": "over_per_call_cap",
+      "result": "PASS",
+      "contract": "me1h4cw290va4efycn3av57nkpujksxhncw0wsey4mnrlyl8zme6jjsd2uxsj",
+      "instantiateTx": "C1FD3296F85C5B3F9C85ED3507F21F805B3FDC3FD1611E347D70293E60E1BF8C",
+      "steps": [
+        {
+          "step": 1,
+          "sender": "ada",
+          "sentBy": "ada",
+          "msg": "create_passport",
+          "tx": "4BDACD47B4E4D1C9FA50A544127EFB3B5EEBF9E1EA1AAAE76ACEB3E0B7389618",
+          "events": [
+            {
+              "type": "passport_created",
+              "attributes": {
+                "passport_id": "1",
+                "owner": "me1eh6vhlems6pvht3fa88p7n5qc4zv3syc8su4nn",
+                "owner_did": "2612141125025",
+                "kyc_level": "1",
+                "budget": "1000000",
+                "bond": "2000000"
+              }
+            }
+          ]
+        },
+        {
+          "step": 2,
+          "sender": "summarise",
+          "sentBy": "ada",
+          "msg": "settle",
+          "tx": "FF253998A65CFB5B7EEAB90BBD00E53CCAD314FBECAB3567A4B9815A4CC52F19",
+          "events": [
+            {
+              "type": "settled",
+              "attributes": {
+                "passport_id": "1",
+                "payee": "me1wvxl2wrrdcmja0vvhuv6p75hvvvcyh7e75v8vz",
+                "seq": "1",
+                "cumulative_amount": "20000",
+                "paid": "10000",
+                "budget_remaining": "990000"
+              }
+            },
+            {
+              "type": "refused",
+              "attributes": {
+                "passport_id": "1",
+                "payee": "me1wvxl2wrrdcmja0vvhuv6p75hvvvcyh7e75v8vz",
+                "seq": "1",
+                "cumulative_amount": "20000",
+                "reason": "over_per_call_cap"
+              }
+            },
+            {
+              "type": "strike",
+              "attributes": {
+                "passport_id": "1",
+                "owner_did": "2612141125025",
+                "reason": "over_per_call_cap",
+                "strikes": "1"
+              }
+            }
+          ]
+        },
+        {
+          "step": 3,
+          "sender": "summarise",
+          "sentBy": "ada",
+          "msg": "settle",
+          "tx": "E9CC00E773924141164BF67A6F473C204C185D730F3CD6BBD09FA514484565CA",
+          "events": []
+        }
+      ],
+      "failures": []
+    },
+    {
+      "name": "spend_after_revoke",
+      "result": "PASS",
+      "contract": "me1vu6untpdvxssxrzm003286rqmk9pc54d4ql0u66zd7y2telv5rys2smsl4",
+      "instantiateTx": "B790B277B2D5F16A214C794F094D8AB3133E15EAECEA3BB21AA710179A1D603C",
+      "steps": [
+        {
+          "step": 1,
+          "sender": "ada",
+          "sentBy": "ada",
+          "msg": "create_passport",
+          "tx": "CE0BF2EAA50ABB565FB2CD94B2F5BD282D301C6D8897BD1A4429EEA0BECC07D6",
+          "events": [
+            {
+              "type": "passport_created",
+              "attributes": {
+                "passport_id": "1",
+                "owner": "me1eh6vhlems6pvht3fa88p7n5qc4zv3syc8su4nn",
+                "owner_did": "2612141125025",
+                "kyc_level": "1",
+                "budget": "1000000",
+                "bond": "2000000"
+              }
+            }
+          ]
+        },
+        {
+          "step": 2,
+          "sender": "ada",
+          "sentBy": "ada",
+          "msg": "revoke",
+          "tx": "6BF366F3E4B4D8B45780157406D7B2B47BB6E277DC649A46049C9134DABCB45D",
+          "events": [
+            {
+              "type": "revoked",
+              "attributes": {
+                "passport_id": "1",
+                "owner": "me1eh6vhlems6pvht3fa88p7n5qc4zv3syc8su4nn",
+                "withdraw_after": "1797508113"
+              }
+            }
+          ]
+        },
+        {
+          "step": 4,
+          "sender": "summarise",
+          "sentBy": "ada",
+          "msg": "settle",
+          "tx": "1288E76F23CF928C9B8A8E6B2A10D1F23654406861C6099CB3234F34BE0AA970",
+          "events": [
+            {
+              "type": "settled",
+              "attributes": {
+                "passport_id": "1",
+                "payee": "me18325c4e8wlpmhs54nsayt6ttajc8pztxxlec0y",
+                "seq": "2",
+                "cumulative_amount": "20000",
+                "paid": "20000",
+                "budget_remaining": "980000"
+              }
+            }
+          ]
+        },
+        {
+          "step": 6,
+          "sender": "translate",
+          "sentBy": "ada",
+          "msg": "settle",
+          "tx": "9337BA4B401318633AFA710F8455D503C0191001E24AA044C9668F3A704B2567",
+          "events": [
+            {
+              "type": "refused",
+              "attributes": {
+                "passport_id": "1",
+                "payee": "me1kf4c460vl57spht3e56kktxdfmamy2qqeraqwu",
+                "seq": "1",
+                "cumulative_amount": "10000",
+                "reason": "revoked"
+              }
+            }
+          ]
+        }
+      ],
+      "failures": []
+    },
+    {
+      "name": "vault_short_two_payees",
+      "result": "PASS",
+      "contract": "me1jt66xunwg25al3lmdyg2lcpjfy2vcawz39fv52fxrt8z25uar0cqvppzv6",
+      "instantiateTx": "301A874137FC397E808AA2E7596DCAC6FA33AE870D157C6EE53E0635AD095B4A",
+      "steps": [
+        {
+          "step": 1,
+          "sender": "ada",
+          "sentBy": "ada",
+          "msg": "create_passport",
+          "tx": "C84D474A0181C971B0AA6A0D6EF8567795171CE51B73464379C57AED86F02B58",
+          "events": [
+            {
+              "type": "passport_created",
+              "attributes": {
+                "passport_id": "1",
+                "owner": "me1eh6vhlems6pvht3fa88p7n5qc4zv3syc8su4nn",
+                "owner_did": "2612141125025",
+                "kyc_level": "1",
+                "budget": "30000",
+                "bond": "2000000"
+              }
+            }
+          ]
+        },
+        {
+          "step": 2,
+          "sender": "summarise",
+          "sentBy": "ada",
+          "msg": "settle",
+          "tx": "FFFAC5BCC69E8FBCFBAC36EB286F5C7DE63BB099D6DE99D06C4464875E51790C",
+          "events": [
+            {
+              "type": "settled",
+              "attributes": {
+                "passport_id": "1",
+                "payee": "me1dqa5elsff3nkn8m9wen4d0fdydw0krcmu9pyrv",
+                "seq": "2",
+                "cumulative_amount": "20000",
+                "paid": "20000",
+                "budget_remaining": "10000"
+              }
+            }
+          ]
+        },
+        {
+          "step": 3,
+          "sender": "translate",
+          "sentBy": "ada",
+          "msg": "settle",
+          "tx": "84A48EAC534707D5E271955505AC6F6E0071D8A8F297F2203100AE9D669C629B",
+          "events": [
+            {
+              "type": "refused",
+              "attributes": {
+                "passport_id": "1",
+                "payee": "me197x8cxtxxsszpgymn8juqvvl2xs8zsfg9guwux",
+                "seq": "2",
+                "cumulative_amount": "20000",
+                "reason": "insufficient_budget"
+              }
+            },
+            {
+              "type": "strike",
+              "attributes": {
+                "passport_id": "1",
+                "owner_did": "2612141125025",
+                "reason": "insufficient_budget",
+                "strikes": "1"
+              }
+            },
+            {
+              "type": "slashed",
+              "attributes": {
+                "passport_id": "1",
+                "owner_did": "2612141125025",
+                "payee": "me197x8cxtxxsszpgymn8juqvvl2xs8zsfg9guwux",
+                "amount": "20000",
+                "bond_remaining": "1980000"
+              }
+            }
+          ]
+        }
+      ],
+      "failures": []
+    },
+    {
+      "name": "equivocation_report",
+      "result": "PASS",
+      "contract": "me13zklagwh7k75g3s4xppphrx739xygz9e8vje9986md2clfzm8x8skftsdy",
+      "instantiateTx": "139E990F7FD7B428C55EBE9301D5383BD589C50A4631FDEFC71637D0A07CEFC1",
+      "steps": [
+        {
+          "step": 1,
+          "sender": "ada",
+          "sentBy": "ada",
+          "msg": "create_passport",
+          "tx": "AE925A916816E3F0FD8EA57DF9E85395F9BF77D5E3830572CA320D0D02AF5F7C",
+          "events": [
+            {
+              "type": "passport_created",
+              "attributes": {
+                "passport_id": "1",
+                "owner": "me1eh6vhlems6pvht3fa88p7n5qc4zv3syc8su4nn",
+                "owner_did": "2612141125025",
+                "kyc_level": "1",
+                "budget": "1000000",
+                "bond": "2000000"
+              }
+            }
+          ]
+        },
+        {
+          "step": 2,
+          "sender": "translate",
+          "sentBy": "ada",
+          "msg": "settle",
+          "tx": "5ACD1554D4A117A08322AEE7C332C24C25F69D5FE11821AD090FE5E246996197",
+          "events": [
+            {
+              "type": "settled",
+              "attributes": {
+                "passport_id": "1",
+                "payee": "me1dcfjzptcavkkzy7tcna4cu3jszhlvtpdgucl5n",
+                "seq": "1",
+                "cumulative_amount": "10000",
+                "paid": "10000",
+                "budget_remaining": "990000"
+              }
+            }
+          ]
+        },
+        {
+          "step": 3,
+          "sender": "reporter",
+          "sentBy": "reporter",
+          "msg": "report_equivocation",
+          "tx": "4E8B91C949D51FCDBE91D6217B5E004796D5C524EAD389525AD2BF195DD5A5A1",
+          "events": [
+            {
+              "type": "strike",
+              "attributes": {
+                "passport_id": "1",
+                "owner_did": "2612141125025",
+                "reason": "equivocation",
+                "strikes": "1"
+              }
+            },
+            {
+              "type": "slashed",
+              "attributes": {
+                "passport_id": "1",
+                "owner_did": "2612141125025",
+                "payee": "me1dcfjzptcavkkzy7tcna4cu3jszhlvtpdgucl5n",
+                "amount": "10000",
+                "bond_remaining": "1990000"
+              }
+            },
+            {
+              "type": "slashed",
+              "attributes": {
+                "passport_id": "1",
+                "owner_did": "2612141125025",
+                "payee": "me1m7kyxqxwm9ss2nqd3c8rmfwm0xwz4d3t7vtxe5",
+                "amount": "200000",
+                "bond_remaining": "1790000"
+              }
+            }
+          ]
+        },
+        {
+          "step": 4,
+          "sender": "reporter",
+          "sentBy": "reporter",
+          "msg": "report_equivocation",
+          "refused": "Query failed with (6): rpc error: code = Unknown desc = failed to execute message; message index: 0: this equivocation was already reported: execute wasm contract failed [CosmWasm/wasmd@v0.43.0/x/wasm/keeper/keeper.go:395] With gas wanted: '184467440"
+        },
+        {
+          "step": 5,
+          "sender": "translate",
+          "sentBy": "ada",
+          "msg": "settle",
+          "tx": "9F8A8D55D41CAE2A379FA31234B34621242A91354DD38CDF55ED9F48C428C0A6",
+          "events": []
+        }
+      ],
+      "failures": []
+    },
+    {
+      "name": "third_strike_freezes",
+      "result": "PASS",
+      "contract": "me1unhkmckeel0yj4rur2t068papssl3wug88khpw7xvw5wnv9cdfqqw5fx8f",
+      "instantiateTx": "F91C533A64CFFC63043133E567A21897A6A84CBA2B99ABBB4CD5B116771C74F2",
+      "steps": [
+        {
+          "step": 1,
+          "sender": "ada",
+          "sentBy": "ada",
+          "msg": "create_passport",
+          "tx": "6370BCF40538BFB2ABC5F5542769B74B399F42E0013F88EB84A1828B833C60B2",
+          "events": [
+            {
+              "type": "passport_created",
+              "attributes": {
+                "passport_id": "1",
+                "owner": "me1eh6vhlems6pvht3fa88p7n5qc4zv3syc8su4nn",
+                "owner_did": "2612141125025",
+                "kyc_level": "1",
+                "budget": "1000000",
+                "bond": "2000000"
+              }
+            }
+          ]
+        },
+        {
+          "step": 2,
+          "sender": "summarise",
+          "sentBy": "ada",
+          "msg": "settle",
+          "tx": "2593F970FDDDA408FE8EB806732A3760C3262D13DE0CBFA13716F60A1B6F7ED8",
+          "events": [
+            {
+              "type": "settled",
+              "attributes": {
+                "passport_id": "1",
+                "payee": "me1q30lm0j4agsq7uechgw6y7nskxam8u5f4plxth",
+                "seq": "2",
+                "cumulative_amount": "20000",
+                "paid": "20000",
+                "budget_remaining": "980000"
+              }
+            }
+          ]
+        },
+        {
+          "step": 3,
+          "sender": "summarise",
+          "sentBy": "ada",
+          "msg": "settle",
+          "tx": "C461E7BAF57EEBCABD11C9B4FB8AE92C976457B02DAD0B8CE0CF37FC87FBB26E",
+          "events": [
+            {
+              "type": "settled",
+              "attributes": {
+                "passport_id": "1",
+                "payee": "me1q30lm0j4agsq7uechgw6y7nskxam8u5f4plxth",
+                "seq": "3",
+                "cumulative_amount": "50000",
+                "paid": "10000",
+                "budget_remaining": "970000"
+              }
+            },
+            {
+              "type": "refused",
+              "attributes": {
+                "passport_id": "1",
+                "payee": "me1q30lm0j4agsq7uechgw6y7nskxam8u5f4plxth",
+                "seq": "3",
+                "cumulative_amount": "50000",
+                "reason": "over_per_call_cap"
+              }
+            },
+            {
+              "type": "strike",
+              "attributes": {
+                "passport_id": "1",
+                "owner_did": "2612141125025",
+                "reason": "over_per_call_cap",
+                "strikes": "1"
+              }
+            }
+          ]
+        },
+        {
+          "step": 4,
+          "sender": "translate",
+          "sentBy": "ada",
+          "msg": "settle",
+          "tx": "4B6F150D29112E3BCD4EEB281E19EBC82482DEE3963D69D8CB66B3CC5F22CAA7",
+          "events": [
+            {
+              "type": "refused",
+              "attributes": {
+                "passport_id": "1",
+                "payee": "me1n2afkh78w9tpy76un7eez3d35ktaag6xdkcnps",
+                "seq": "2",
+                "cumulative_amount": "20000",
+                "reason": "over_daily_cap"
+              }
+            },
+            {
+              "type": "strike",
+              "attributes": {
+                "passport_id": "1",
+                "owner_did": "2612141125025",
+                "reason": "over_daily_cap",
+                "strikes": "2"
+              }
+            },
+            {
+              "type": "slashed",
+              "attributes": {
+                "passport_id": "1",
+                "owner_did": "2612141125025",
+                "payee": "me1n2afkh78w9tpy76un7eez3d35ktaag6xdkcnps",
+                "amount": "20000",
+                "bond_remaining": "1980000"
+              }
+            }
+          ]
+        },
+        {
+          "step": 5,
+          "sender": "stranger",
+          "sentBy": "ada",
+          "msg": "settle",
+          "tx": "2AEDF990891A217487A6CD1ED4AC6F8A3D164DD4D9EB061BC73DE03001E259FE",
+          "events": [
+            {
+              "type": "refused",
+              "attributes": {
+                "passport_id": "1",
+                "payee": "me14629yx6m7nqfrqqadva0edc7ff6vzqrgvp0lvk",
+                "seq": "1",
+                "cumulative_amount": "10000",
+                "reason": "payee_not_allowed"
+              }
+            },
+            {
+              "type": "strike",
+              "attributes": {
+                "passport_id": "1",
+                "owner_did": "2612141125025",
+                "reason": "payee_not_allowed",
+                "strikes": "3"
+              }
+            },
+            {
+              "type": "frozen",
+              "attributes": {
+                "passport_id": "1",
+                "owner_did": "2612141125025",
+                "strikes": "3"
+              }
+            }
+          ]
+        },
+        {
+          "step": 7,
+          "sender": "translate",
+          "sentBy": "ada",
+          "msg": "settle",
+          "tx": "5F5C9A66031FBC8C87C83147146861C56801DB17745A6D09BACA737C14208EFA",
+          "events": [
+            {
+              "type": "settled",
+              "attributes": {
+                "passport_id": "1",
+                "payee": "me1n2afkh78w9tpy76un7eez3d35ktaag6xdkcnps",
+                "seq": "3",
+                "cumulative_amount": "30000",
+                "paid": "10000",
+                "budget_remaining": "960000"
+              }
+            }
+          ]
+        },
+        {
+          "step": 8,
+          "sender": "ada",
+          "sentBy": "ada",
+          "msg": "withdraw",
+          "refused": "Query failed with (6): rpc error: code = Unknown desc = failed to execute message; message index: 0: the passport is not revoked: execute wasm contract failed [CosmWasm/wasmd@v0.43.0/x/wasm/keeper/keeper.go:395] With gas wanted: '18446744073709551615"
+        },
+        {
+          "step": 10,
+          "sender": "summarise",
+          "sentBy": "ada",
+          "msg": "settle",
+          "tx": "E55BC9A681249B16CDF3DB02E6F9AA4F985618802ECC55F457189F9DA2E8769E",
+          "events": [
+            {
+              "type": "refused",
+              "attributes": {
+                "passport_id": "1",
+                "payee": "me1q30lm0j4agsq7uechgw6y7nskxam8u5f4plxth",
+                "seq": "4",
+                "cumulative_amount": "60000",
+                "reason": "frozen"
+              }
+            }
+          ]
+        },
+        {
+          "step": 11,
+          "sender": "ada",
+          "sentBy": "ada",
+          "msg": "create_passport",
+          "refused": "Query failed with (6): rpc error: code = Unknown desc = failed to execute message; message index: 0: the owner's DID is frozen: execute wasm contract failed [CosmWasm/wasmd@v0.43.0/x/wasm/keeper/keeper.go:395] With gas wanted: '18446744073709551615' "
+        }
+      ],
+      "failures": []
+    },
+    {
+      "name": "stolen_key_unlisted_payee",
+      "result": "PASS",
+      "contract": "me1q0l6cr5ulr2844w2ur5gywwcxqr8tq9g8h9lz5rptj92l3vvc95s87g642",
+      "instantiateTx": "A1EBC2D4EAA68FDDBC66FDA100BF4B8B7D092ED487BEE1AFA38714D6B91E48C7",
+      "steps": [
+        {
+          "step": 1,
+          "sender": "ada",
+          "sentBy": "ada",
+          "msg": "create_passport",
+          "tx": "FFB363F8178434861D32592787C73B375A8AF78F74AF5E4DF7B49D8B43372FBE",
+          "events": [
+            {
+              "type": "passport_created",
+              "attributes": {
+                "passport_id": "1",
+                "owner": "me1eh6vhlems6pvht3fa88p7n5qc4zv3syc8su4nn",
+                "owner_did": "2612141125025",
+                "kyc_level": "1",
+                "budget": "1000000",
+                "bond": "2000000"
+              }
+            }
+          ]
+        },
+        {
+          "step": 2,
+          "sender": "stranger",
+          "sentBy": "ada",
+          "msg": "settle",
+          "tx": "0104E02BE42B3E5F9AF6D822BB1D65BBA8673BD4FF9DB44BD34D8BA476F35759",
+          "events": [
+            {
+              "type": "refused",
+              "attributes": {
+                "passport_id": "1",
+                "payee": "me1xvszatax4wu2kztq84uq4phllgw07c9u3p9l2t",
+                "seq": "1000",
+                "cumulative_amount": "1000000",
+                "reason": "payee_not_allowed"
+              }
+            },
+            {
+              "type": "strike",
+              "attributes": {
+                "passport_id": "1",
+                "owner_did": "2612141125025",
+                "reason": "payee_not_allowed",
+                "strikes": "1"
+              }
+            }
+          ]
+        },
+        {
+          "step": 3,
+          "sender": "stranger",
+          "sentBy": "stranger",
+          "msg": "report_equivocation",
+          "tx": "FD47FD896052B7FD85D5868B0D7842C3774AB190225993AE363371F950FD92CB",
+          "events": [
+            {
+              "type": "strike",
+              "attributes": {
+                "passport_id": "1",
+                "owner_did": "2612141125025",
+                "reason": "equivocation",
+                "strikes": "2"
+              }
+            }
+          ]
+        },
+        {
+          "step": 4,
+          "sender": "stranger",
+          "sentBy": "ada",
+          "msg": "settle",
+          "tx": "135416CEB1DD242D06DF3CFC1C72F72FFE3CFCB9A9C37B889F7B1F7FB5CF632C",
+          "events": [
+            {
+              "type": "refused",
+              "attributes": {
+                "passport_id": "1",
+                "payee": "me1xvszatax4wu2kztq84uq4phllgw07c9u3p9l2t",
+                "seq": "3000",
+                "cumulative_amount": "3000000",
+                "reason": "payee_not_allowed"
+              }
+            },
+            {
+              "type": "strike",
+              "attributes": {
+                "passport_id": "1",
+                "owner_did": "2612141125025",
+                "reason": "payee_not_allowed",
+                "strikes": "3"
+              }
+            },
+            {
+              "type": "frozen",
+              "attributes": {
+                "passport_id": "1",
+                "owner_did": "2612141125025",
+                "strikes": "3"
+              }
+            }
+          ]
+        }
+      ],
+      "failures": []
+    },
+    {
+      "name": "revoke_and_withdraw",
+      "result": "PASS",
+      "contract": "me14ckk3upqelx2wwwpkxpd333cc076t5tk8qmrea8apt8epqlnuwwq2k64tu",
+      "instantiateTx": "D48F748A0C493223D1ABC96980FC5E55ADA199554456254A591B229CE59B76F0",
+      "steps": [
+        {
+          "step": 1,
+          "sender": "ada",
+          "sentBy": "ada",
+          "msg": "create_passport",
+          "tx": "AE712FC077EE75C9BC439B1089856222F551BA467C0CEE5D619F40552C7141B7",
+          "events": [
+            {
+              "type": "passport_created",
+              "attributes": {
+                "passport_id": "1",
+                "owner": "me1eh6vhlems6pvht3fa88p7n5qc4zv3syc8su4nn",
+                "owner_did": "2612141125025",
+                "kyc_level": "1",
+                "budget": "1000000",
+                "bond": "2000000"
+              }
+            }
+          ]
+        },
+        {
+          "step": 2,
+          "sender": "summarise",
+          "sentBy": "ada",
+          "msg": "settle",
+          "tx": "E07A8F3ED5B3C66E1D96ACFD92E9DFF889A9B08E5CEA80939707D70AAC36BF3C",
+          "events": [
+            {
+              "type": "settled",
+              "attributes": {
+                "passport_id": "1",
+                "payee": "me133pvt9vketed7l97pq6u77n0pe3u0mk55jre32",
+                "seq": "2",
+                "cumulative_amount": "20000",
+                "paid": "20000",
+                "budget_remaining": "980000"
+              }
+            }
+          ]
+        },
+        {
+          "step": 3,
+          "sender": "ada",
+          "sentBy": "ada",
+          "msg": "withdraw",
+          "refused": "Query failed with (6): rpc error: code = Unknown desc = failed to execute message; message index: 0: the passport is not revoked: execute wasm contract failed [CosmWasm/wasmd@v0.43.0/x/wasm/keeper/keeper.go:395] With gas wanted: '18446744073709551615"
+        },
+        {
+          "step": 4,
+          "sender": "stranger",
+          "sentBy": "stranger",
+          "msg": "revoke",
+          "refused": "Query failed with (6): rpc error: code = Unknown desc = failed to execute message; message index: 0: only the passport's owner can do this: execute wasm contract failed [CosmWasm/wasmd@v0.43.0/x/wasm/keeper/keeper.go:395] With gas wanted: '1844674407"
+        },
+        {
+          "step": 5,
+          "sender": "ada",
+          "sentBy": "ada",
+          "msg": "revoke",
+          "tx": "679473852576D55E5D9388AB560CADEED929C4CAD2A9C6064E5B536C57EEB369",
+          "events": [
+            {
+              "type": "revoked",
+              "attributes": {
+                "passport_id": "1",
+                "owner": "me1eh6vhlems6pvht3fa88p7n5qc4zv3syc8su4nn",
+                "withdraw_after": "1797508221"
+              }
+            }
+          ]
+        },
+        {
+          "step": 6,
+          "sender": "stranger",
+          "sentBy": "stranger",
+          "msg": "withdraw",
+          "refused": "Query failed with (6): rpc error: code = Unknown desc = failed to execute message; message index: 0: only the passport's owner can do this: execute wasm contract failed [CosmWasm/wasmd@v0.43.0/x/wasm/keeper/keeper.go:395] With gas wanted: '1844674407"
+        },
+        {
+          "step": 7,
+          "sender": "ada",
+          "sentBy": "ada",
+          "msg": "withdraw",
+          "refused": "Query failed with (6): rpc error: code = Unknown desc = failed to execute message; message index: 0: withdraw opens at 1797508222 (seconds since the epoch), after the grace period: execute wasm contract failed [CosmWasm/wasmd@v0.43.0/x/wasm/keeper/ke"
+        },
+        {
+          "step": 9,
+          "sender": "translate",
+          "sentBy": "ada",
+          "msg": "settle",
+          "tx": "7F6DF74967C87CD6A997A24C328CCF1A744C6B0F140B857DC7A19B16B03EA657",
+          "events": [
+            {
+              "type": "settled",
+              "attributes": {
+                "passport_id": "1",
+                "payee": "me13z3l4gyzpcv43a2wkr762hkj4gtmmsazxtsrdz",
+                "seq": "1",
+                "cumulative_amount": "10000",
+                "paid": "10000",
+                "budget_remaining": "970000"
+              }
+            }
+          ]
+        },
+        {
+          "step": 10,
+          "sender": "ada",
+          "sentBy": "ada",
+          "msg": "withdraw",
+          "refused": "Query failed with (6): rpc error: code = Unknown desc = failed to execute message; message index: 0: withdraw opens at 1797508222 (seconds since the epoch), after the grace period: execute wasm contract failed [CosmWasm/wasmd@v0.43.0/x/wasm/keeper/ke"
+        },
+        {
+          "step": 12,
+          "sender": "ada",
+          "sentBy": "ada",
+          "msg": "withdraw",
+          "tx": "13E5DC1B76E37F16619EEE3CB583A653110403AD3335682D53CFCED303AB45C7",
+          "events": [
+            {
+              "type": "withdrawn",
+              "attributes": {
+                "passport_id": "1",
+                "owner": "me1eh6vhlems6pvht3fa88p7n5qc4zv3syc8su4nn",
+                "budget": "970000",
+                "bond": "2000000"
+              }
+            }
+          ]
+        },
+        {
+          "step": 13,
+          "sender": "ada",
+          "sentBy": "ada",
+          "msg": "withdraw",
+          "refused": "Query failed with (6): rpc error: code = Unknown desc = failed to execute message; message index: 0: already withdrawn: execute wasm contract failed [CosmWasm/wasmd@v0.43.0/x/wasm/keeper/keeper.go:395] With gas wanted: '18446744073709551615' and gas "
+        },
+        {
+          "step": 14,
+          "sender": "summarise",
+          "sentBy": "ada",
+          "msg": "settle",
+          "tx": "848836BB532DC8B309C3FF7C309C2BD972D72106CCEC57D90D7411DD29B46375",
+          "events": [
+            {
+              "type": "refused",
+              "attributes": {
+                "passport_id": "1",
+                "payee": "me133pvt9vketed7l97pq6u77n0pe3u0mk55jre32",
+                "seq": "3",
+                "cumulative_amount": "30000",
+                "reason": "revoked"
+              }
+            }
+          ]
+        }
+      ],
+      "failures": []
+    },
+    {
+      "name": "stolen_key_big_seq_jump",
+      "result": "PASS",
+      "contract": "me1k6n329v9gpgs6rde4yfzf8v0ayy3nwsrg3maklquhax5c34xdkuqnvj53n",
+      "instantiateTx": "59E161513F7CC0260B4BA031298416350E42A54A313709543FAEF59B28A790EE",
+      "steps": [
+        {
+          "step": 1,
+          "sender": "ada",
+          "sentBy": "ada",
+          "msg": "create_passport",
+          "tx": "F356D8B80DA9455C7371A14B09A163E3470A10B573FC10F93F93C7E134CC7A78",
+          "events": [
+            {
+              "type": "passport_created",
+              "attributes": {
+                "passport_id": "1",
+                "owner": "me1eh6vhlems6pvht3fa88p7n5qc4zv3syc8su4nn",
+                "owner_did": "2612141125025",
+                "kyc_level": "1",
+                "budget": "1000000",
+                "bond": "2000000"
+              }
+            }
+          ]
+        },
+        {
+          "step": 2,
+          "sender": "summarise",
+          "sentBy": "ada",
+          "msg": "settle",
+          "tx": "1CA06EA462E089772F88E557081EA47B3E74AD0D7408AB52CB750B3DDE3F2B7C",
+          "events": [
+            {
+              "type": "refused",
+              "attributes": {
+                "passport_id": "1",
+                "payee": "me1caz2k98mjnh7v89k2k5x6kvue2szxrpfkyg2vd",
+                "seq": "1000000",
+                "cumulative_amount": "10000000000",
+                "reason": "over_daily_cap"
+              }
+            },
+            {
+              "type": "strike",
+              "attributes": {
+                "passport_id": "1",
+                "owner_did": "2612141125025",
+                "reason": "over_daily_cap",
+                "strikes": "1"
+              }
+            },
+            {
+              "type": "slashed",
+              "attributes": {
+                "passport_id": "1",
+                "owner_did": "2612141125025",
+                "payee": "me1caz2k98mjnh7v89k2k5x6kvue2szxrpfkyg2vd",
+                "amount": "50000",
+                "bond_remaining": "1950000"
+              }
+            }
+          ]
+        },
+        {
+          "step": 3,
+          "sender": "summarise",
+          "sentBy": "ada",
+          "msg": "settle",
+          "tx": "C4D0DD96A71E00CC2C6435F067D32779481B77A9C5EF96CE12C198CA3D75C0FA",
+          "events": []
+        },
+        {
+          "step": 4,
+          "sender": "summarise",
+          "sentBy": "ada",
+          "msg": "settle",
+          "tx": "65A44FD10B50BDAEA815E5F83469C9EDC6A5BBDB8A9E0B4B716CCBF99340BC1F",
+          "events": [
+            {
+              "type": "refused",
+              "attributes": {
+                "passport_id": "1",
+                "payee": "me1caz2k98mjnh7v89k2k5x6kvue2szxrpfkyg2vd",
+                "seq": "2000000",
+                "cumulative_amount": "20000000000",
+                "reason": "over_daily_cap"
+              }
+            },
+            {
+              "type": "strike",
+              "attributes": {
+                "passport_id": "1",
+                "owner_did": "2612141125025",
+                "reason": "over_daily_cap",
+                "strikes": "2"
+              }
+            },
+            {
+              "type": "slashed",
+              "attributes": {
+                "passport_id": "1",
+                "owner_did": "2612141125025",
+                "payee": "me1caz2k98mjnh7v89k2k5x6kvue2szxrpfkyg2vd",
+                "amount": "50000",
+                "bond_remaining": "1900000"
+              }
+            }
+          ]
+        },
+        {
+          "step": 5,
+          "sender": "summarise",
+          "sentBy": "ada",
+          "msg": "settle",
+          "tx": "B4AB400568257D23A1F1F517150AF20EF816E03394E99A4FEBF4771DF1D5A6FF",
+          "events": [
+            {
+              "type": "refused",
+              "attributes": {
+                "passport_id": "1",
+                "payee": "me1caz2k98mjnh7v89k2k5x6kvue2szxrpfkyg2vd",
+                "seq": "3000000",
+                "cumulative_amount": "30000000000",
+                "reason": "over_daily_cap"
+              }
+            },
+            {
+              "type": "strike",
+              "attributes": {
+                "passport_id": "1",
+                "owner_did": "2612141125025",
+                "reason": "over_daily_cap",
+                "strikes": "3"
+              }
+            },
+            {
+              "type": "slashed",
+              "attributes": {
+                "passport_id": "1",
+                "owner_did": "2612141125025",
+                "payee": "me1caz2k98mjnh7v89k2k5x6kvue2szxrpfkyg2vd",
+                "amount": "50000",
+                "bond_remaining": "1850000"
+              }
+            },
+            {
+              "type": "frozen",
+              "attributes": {
+                "passport_id": "1",
+                "owner_did": "2612141125025",
+                "strikes": "3"
+              }
+            }
+          ]
+        },
+        {
+          "step": 6,
+          "sender": "summarise",
+          "sentBy": "ada",
+          "msg": "settle",
+          "tx": "8DACFF6E4CDABCCB2BD7A32A0262D7AB2EF845A0408E6EC2EDD3D71042576678",
+          "events": [
+            {
+              "type": "refused",
+              "attributes": {
+                "passport_id": "1",
+                "payee": "me1caz2k98mjnh7v89k2k5x6kvue2szxrpfkyg2vd",
+                "seq": "4000000",
+                "cumulative_amount": "40000000000",
+                "reason": "over_daily_cap"
+              }
+            }
+          ]
+        }
+      ],
+      "failures": []
+    }
+  ],
+  "cleanup": [
+    {
+      "contract": "me1h4cw290va4efycn3av57nkpujksxhncw0wsey4mnrlyl8zme6jjsd2uxsj",
+      "revokeTx": "1159C1AF8B34C035B6D008CF0B45E01046AD105002C13F2B68AE73E9DD9B2A10",
+      "error": "Query failed with (6): rpc error: code = Unknown desc = failed to execute message; message index: 0: withdraw opens at 1797508882 (seconds since the epoch), after the grace period: execute wasm contra",
+      "withdrawTx": "CE17C826829C1DAD28E74184118D07D227B34E8C5C2CBE5F945466BF7849E267"
+    },
+    {
+      "contract": "me1l2pzktpw8yakmzr00fskac2re753vgsqdyt7q2tfh2jzvj8k6r8sqy298p",
+      "revokeTx": "24DC1BF5292468AA069D6A5716CA2B82ACC70C8399BBD73908BB1754EB9FAB46",
+      "error": "Query failed with (6): rpc error: code = Unknown desc = failed to execute message; message index: 0: withdraw opens at 1797508887 (seconds since the epoch), after the grace period: execute wasm contra",
+      "withdrawTx": "25026AFBCE84384BEB85DCD1604C9B97EBD2DDDD1001D73F613AA0B5CCAC2DF6"
+    },
+    {
+      "contract": "me1jt66xunwg25al3lmdyg2lcpjfy2vcawz39fv52fxrt8z25uar0cqvppzv6",
+      "revokeTx": "CD7C63A5572D633EEFECC37E31216BC22C8B944902259402E23C39EFD60C2805",
+      "error": "Query failed with (6): rpc error: code = Unknown desc = failed to execute message; message index: 0: withdraw opens at 1797508892 (seconds since the epoch), after the grace period: execute wasm contra",
+      "withdrawTx": "81AFC795C45F1ED1A25393279CE1952B59D4D3AF3C156D45C24D1EAE7DB2E7A7"
+    },
+    {
+      "contract": "me1k6n329v9gpgs6rde4yfzf8v0ayy3nwsrg3maklquhax5c34xdkuqnvj53n",
+      "revokeTx": "A267905B42F2C00C7C11B3F9C32ABD5C0596352291C3E70F395BA87045CEEC83",
+      "error": "Query failed with (6): rpc error: code = Unknown desc = failed to execute message; message index: 0: withdraw opens at 1797508897 (seconds since the epoch), after the grace period: execute wasm contra",
+      "withdrawTx": "8926C1648DAD5C494F3C6EBC429F43B1F9454DCF3620D6B6FAB77D95770E75DA"
+    },
+    {
+      "contract": "me1vu6untpdvxssxrzm003286rqmk9pc54d4ql0u66zd7y2telv5rys2smsl4",
+      "withdrawTx": "1777F98FD5103647DD346D11EA22A001FDF43417C15966B1857ACFB58AC83865"
+    },
+    {
+      "contract": "me1unhkmckeel0yj4rur2t068papssl3wug88khpw7xvw5wnv9cdfqqw5fx8f",
+      "revokeTx": "B8DD742BCF36C2B64B37A572008F4F9295BD31C0AFBD22D40728E6B9FF6E3A8E",
+      "error": "Query failed with (6): rpc error: code = Unknown desc = failed to execute message; message index: 0: withdraw opens at 1797508902 (seconds since the epoch), after the grace period: execute wasm contra",
+      "withdrawTx": "7C6611B6760EA50E064322B03CEE8A39E743BB7AF7809714017CDA2E484AAE14"
+    },
+    {
+      "contract": "me13zklagwh7k75g3s4xppphrx739xygz9e8vje9986md2clfzm8x8skftsdy",
+      "revokeTx": "375E1EFC69DBFA7A5A943E9122D59196CC737D6CFB4BDE02C9ABCEA6C50DB5EB",
+      "error": "Query failed with (6): rpc error: code = Unknown desc = failed to execute message; message index: 0: withdraw opens at 1797508907 (seconds since the epoch), after the grace period: execute wasm contra",
+      "withdrawTx": "33DEBE1850B18B184549D1EEB366EE80AFEC97768E55C889F78CEA6839A0F84A"
+    },
+    {
+      "contract": "me1q0l6cr5ulr2844w2ur5gywwcxqr8tq9g8h9lz5rptj92l3vvc95s87g642",
+      "revokeTx": "97D8AA9E5C35A8C7A31D2B662EFCA9F4B4BA94046558C8BA8FB3F231A8F86B5A",
+      "error": "Query failed with (6): rpc error: code = Unknown desc = failed to execute message; message index: 0: withdraw opens at 1797508917 (seconds since the epoch), after the grace period: execute wasm contra",
+      "withdrawTx": "5EED8A11D321306DD3CE3F18ADDE3555FEB231EF6E1BD551168030ED5124B937"
+    }
+  ]
+}

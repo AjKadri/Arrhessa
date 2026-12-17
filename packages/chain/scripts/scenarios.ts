@@ -183,6 +183,14 @@ async function run({ scenario, names, keys }: (typeof plans)[number]) {
     }
     return value;
   };
+  /** The block time, in seconds, of the block a transaction landed in. */
+  const blockSeconds = async (hash: string): Promise<number> => {
+    const call = async <T>(path: string): Promise<T> =>
+      ((await (await fetch(`${DEPLOYMENT.rpc}${path}`)).json()) as { result: T }).result;
+    const { height } = await call<{ height: string }>(`/tx?hash=0x${hash}`);
+    const { header } = await call<{ header: { time: string } }>(`/header?height=${height}`);
+    return Math.floor(Date.parse(header.time) / 1000);
+  };
   const signIou = (iou: Record<string, string>) => ({
     ...iou,
     signature: Buffer.from(
@@ -232,7 +240,13 @@ async function run({ scenario, names, keys }: (typeof plans)[number]) {
       );
       entry["tx"] = txHash;
       entry["events"] = events;
-      const want = substitute(step.expect_events ?? []) as ContractEvent[];
+      // "$block_time+600" is the block time of this step, plus the ten minutes of grace.
+      let expected = JSON.stringify(step.expect_events ?? []);
+      if (expected.includes("$block_time+600")) {
+        const seconds = await blockSeconds(txHash!);
+        expected = expected.replaceAll('"$block_time+600"', JSON.stringify(String(seconds + 600)));
+      }
+      const want = substitute(JSON.parse(expected)) as ContractEvent[];
       if (step.expect_error) failures.push(`step ${i + 1}: expected an error, it succeeded`);
       else if (sorted(events) !== sorted(want)) {
         failures.push(`step ${i + 1}: got ${JSON.stringify(events)}, want ${JSON.stringify(want)}`);

@@ -28,6 +28,16 @@ describe("a call that is not served is not paid for", () => {
     await close();
   });
 
+  it("does not pass the model host's own error on to the caller", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    stubLlm.fail = Object.assign(new Error("401 No credits on key sk-or-123"), { status: 401 });
+    const { post, close } = await setup();
+    const response = await post("summarise", { text: "hi" });
+    expect(response.status).toBe(502);
+    expect(await response.text()).not.toContain("sk-or");
+    await close();
+  });
+
   it("charges only the next served call after a failure", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     const { post, ledger, close } = await setup();

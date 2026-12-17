@@ -9,6 +9,8 @@ export class SpendCapReached extends Error {
  * call could cost is set aside before it is made.
  */
 export function spendGuard(path: string, capMicroUsd: number, now: () => number = Date.now) {
+  // NaN would compare false with everything, which is no cap at all.
+  if (!(capMicroUsd >= 0)) throw new Error("the daily LLM spend cap is not a number");
   const today = () => new Date(now()).toISOString().slice(0, 10);
 
   function spent(): number {
@@ -31,10 +33,14 @@ export function spendGuard(path: string, capMicroUsd: number, now: () => number 
     spent,
     /** Returns a function that replaces the reservation with the real cost. */
     reserve(worstCase: number): (actual: number) => void {
+      const day = today();
       const before = spent();
       if (before + worstCase > capMicroUsd) throw new SpendCapReached("daily LLM spend cap");
       save(before + worstCase);
-      return (actual) => save(spent() - worstCase + actual);
+      return (actual) => {
+        // After midnight the reservation belongs to a day that is over.
+        if (today() === day) save(spent() - worstCase + actual);
+      };
     },
   };
 }

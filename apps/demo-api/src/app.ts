@@ -23,6 +23,7 @@ export interface DemoApiOptions {
 
 class BadInput extends Error {
   readonly status = 400;
+  readonly expose = true;
 }
 
 function field(req: Request, name: string, max: number): string {
@@ -95,15 +96,22 @@ export function createDemoApi(options: DemoApiOptions) {
   });
 
   // Express tells an error handler apart by its four arguments.
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  const errors: ErrorRequestHandler = (error: Error & { status?: number }, _req, res, _next) => {
+  const errors: ErrorRequestHandler = (
+    error: Error & { status?: number; expose?: boolean },
+    _req,
+    res,
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars
+    _next,
+  ) => {
     if (error instanceof SpendCapReached) {
       res.status(503).json({ error: "the daily LLM budget is used up; you were not charged" });
     } else if (error instanceof LlmNotConfigured) {
       res.status(503).json({ error: "no model is configured; you were not charged" });
     } else if (error instanceof LlmDeclined) {
       res.status(422).json({ error: "the model gave no answer; you were not charged" });
-    } else if (error.status && error.status < 500) {
+    } else if (error.expose && error.status && error.status < 500) {
+      // Our own and Express's input errors. The model host's errors carry a status too, but their
+      // text is about our account, so they fall through to the plain message below.
       res.status(error.status).json({ error: error.message });
     } else {
       console.error(error);

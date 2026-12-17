@@ -84,7 +84,12 @@ export type ContractEvent =
   | Event<"strike", "passport_id" | "owner_did" | "reason" | "strikes">
   | Event<"slashed", "passport_id" | "owner_did" | "payee" | "amount" | "bond_remaining">
   | Event<"frozen", "passport_id" | "owner_did" | "strikes">
-  | Event<"withdrawn", "passport_id" | "owner" | "budget" | "bond">;
+  | Event<"withdrawn", "passport_id" | "owner" | "budget" | "bond">
+  | Event<
+      "passport_created",
+      "passport_id" | "owner" | "owner_did" | "kyc_level" | "budget" | "bond"
+    >
+  | Event<"revoked", "passport_id" | "owner" | "withdraw_after">;
 
 /** A connection to the passport contract, bound to one sender. */
 export interface ContractClient {

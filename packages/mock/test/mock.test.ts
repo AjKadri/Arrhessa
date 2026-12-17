@@ -120,13 +120,15 @@ describe("after a freeze", () => {
     await settle(1, 1, "nobody");
     await settle(2, 2, "nobody");
     await settle(3, 3, "nobody");
-    expect(await settle(100, 5000)).toEqual(["refused", "strike"]);
+    // A frozen DID takes no more strikes: the violation is refused and nothing else happens.
+    expect(await settle(100, 5000)).toEqual(["refused"]);
     const { events } = await run(
       { report_equivocation: { first: iou("api", 200, 9000), second: iou("api", 200, 8000) } },
       "thief",
     );
-    expect(events.map((e) => e.type)).toEqual(["strike"]);
+    expect(events.map((e) => e.type)).toEqual([]);
     expect((await mock.as("ada").passport("1")).bond).toBe("100");
+    expect((await mock.as("ada").passport("1")).strikes).toBe(3);
   });
 });
 
@@ -176,7 +178,7 @@ describe("every message, response and event matches spec/contract-api.json", () 
     expect(valid, `${def}: ${ajv.errorsText()}`).toBe(true);
   };
 
-  it("holds across a run that uses all eight messages and all six events", async () => {
+  it("holds across a run that uses all eight messages and all eight events", async () => {
     const seen = new Set<string>();
     const send = async (msg: ExecuteMsg, sender = "ada", funds = 0n) => {
       check("ExecuteMsg", msg);
@@ -202,7 +204,9 @@ describe("every message, response and event matches spec/contract-api.json", () 
     await send({ withdraw: { passport_id: "1" } });
     expect([...seen].sort()).toEqual([
       "frozen",
+      "passport_created",
       "refused",
+      "revoked",
       "settled",
       "slashed",
       "strike",

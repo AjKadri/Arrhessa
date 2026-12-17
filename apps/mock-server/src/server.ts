@@ -2,6 +2,7 @@
 import { readFileSync, renameSync, writeFileSync } from "node:fs";
 import { createServer, type IncomingMessage } from "node:http";
 import {
+  activityType,
   PAGE_SIZE,
   verifyRequest,
   type Activity,
@@ -80,22 +81,11 @@ export function createMockServer(options: MockServerOptions) {
   }
 
   /** Runs a message and logs what it did. */
-  async function apply(sender: string, msg: ExecuteMsg, funds: bigint, did?: string) {
+  async function apply(sender: string, msg: ExecuteMsg, funds: bigint) {
     const client = mock.as(sender);
-    const revoking =
-      "revoke" in msg && (await client.passport(msg.revoke.passport_id)).status === "active";
     const result = await client.execute(msg, funds);
-    if ("create_passport" in msg && did) {
-      const created = (await client.passportByDid(did)).passports.at(-1)!;
-      record(created.passport_id, "created", {
-        owner_did: did,
-        budget: created.budget_remaining,
-        bond: created.bond,
-      });
-    }
-    if ("revoke" in msg && revoking) record(msg.revoke.passport_id, "revoked", {});
     for (const { type, attributes } of result.events as ContractEvent[]) {
-      record(attributes.passport_id, type, attributes);
+      record(attributes.passport_id, activityType(type), attributes);
     }
     return result;
   }
@@ -136,7 +126,7 @@ export function createMockServer(options: MockServerOptions) {
       }
     }
     try {
-      return await apply(sender, msg, BigInt(funds ?? "0"), found?.did);
+      return await apply(sender, msg, BigInt(funds ?? "0"));
     } finally {
       save();
     }

@@ -78,9 +78,16 @@ describe("spec/scenarios.json", () => {
       if (step.advance_seconds !== undefined) mock.advance(step.advance_seconds);
       if (!step.execute) continue;
       const { sender, funds, msg } = step.execute;
+      // "$block_time+600" stands for the block time of the step, plus ten minutes.
+      const expected = JSON.parse(
+        JSON.stringify(step.expect_events ?? []).replaceAll(
+          '"$block_time+600"',
+          JSON.stringify(String(mock.now() + 600)),
+        ),
+      ) as ContractEvent[];
       const run = mock.as(sender).execute(prepare(msg), BigInt(funds ?? 0));
       if (step.expect_error) await expect(run, `step ${index}`).rejects.toThrow();
-      else expect((await run).events, `step ${index}`).toEqual(step.expect_events);
+      else expect((await run).events, `step ${index}`).toEqual(expected);
     }
 
     const { passport, wallets, contract_balance } = scenario.expect_final;

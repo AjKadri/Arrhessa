@@ -30,6 +30,48 @@ describe("chain", () => {
     ]);
   });
 
+  it("uses the contract's own creation and revoke events, and not the action as well", () => {
+    const both: RpcTx = {
+      ...tx,
+      tx_result: {
+        events: [
+          { type: "wasm", attributes: attrs({ action: "create_passport", passport_id: "4" }) },
+          {
+            type: "wasm-passport_created",
+            attributes: attrs({ passport_id: "4", owner: "me1a", budget: "5", bond: "4" }),
+          },
+          { type: "wasm", attributes: attrs({ action: "revoke", passport_id: "4" }) },
+          {
+            type: "wasm-revoked",
+            attributes: attrs({ passport_id: "4", withdraw_after: "99" }),
+          },
+        ],
+      },
+    };
+    const found = activityOf(both, "me1c");
+    expect(found.map((r) => [r.type, r.passportId])).toEqual([
+      ["created", "4"],
+      ["revoked", "4"],
+    ]);
+    expect(found[0]!.attributes).toMatchObject({ budget: "5", bond: "4" });
+  });
+
+  it("still reads creation of another passport from its action in the same transaction", () => {
+    const mixed: RpcTx = {
+      ...tx,
+      tx_result: {
+        events: [
+          { type: "wasm", attributes: attrs({ action: "create_passport", passport_id: "5" }) },
+          { type: "wasm-passport_created", attributes: attrs({ passport_id: "6" }) },
+        ],
+      },
+    };
+    expect(activityOf(mixed, "me1c").map((r) => [r.type, r.passportId])).toEqual([
+      ["created", "5"],
+      ["created", "6"],
+    ]);
+  });
+
   it("never pays less than the chain's minimum", () => {
     expect(feeFor(1).amount[0]!.amount).toBe("10000");
     expect(feeFor(200_000).amount[0]!.amount).toBe("28000");

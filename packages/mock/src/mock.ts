@@ -228,7 +228,7 @@ export class MockContract {
     if (!takesFunds && funds !== 0n) throw new Error("this message takes no funds");
     if (funds > this.balanceOf(sender)) throw new Error("insufficient funds");
 
-    if ("create_passport" in msg) this.create(sender, msg.create_passport, funds);
+    if ("create_passport" in msg) return this.create(sender, msg.create_passport, funds);
     else if ("deposit" in msg) {
       const { passport_id, target } = msg.deposit;
       const p = this.get(passport_id);
@@ -248,7 +248,20 @@ export class MockContract {
     } else if ("revoke" in msg) {
       const p = this.owned(sender, msg.revoke.passport_id);
       // A second revoke must not restart the grace period.
+      const first = p.revokedAt === undefined;
       p.revokedAt ??= this.now();
+      // The contract refuses a second revoke; the mock ignores it, and says nothing.
+      if (!first) return [];
+      return [
+        {
+          type: "revoked",
+          attributes: {
+            passport_id: p.id.toString(),
+            owner: sender,
+            withdraw_after: String(p.revokedAt + rules.GRACE_SECONDS),
+          },
+        },
+      ];
     } else if ("withdraw" in msg) return this.withdraw(sender, msg.withdraw.passport_id);
     else if ("settle" in msg) return this.settle(msg.settle.iou);
     else if ("report_equivocation" in msg) {
@@ -268,7 +281,7 @@ export class MockContract {
     sender: string,
     m: Extract<ExecuteMsg, { create_passport: unknown }>["create_passport"],
     funds: bigint,
-  ): void {
+  ): ContractEvent[] {
     const identity = this.identities.get(sender);
     if (!identity) throw new Error("sender has no ME ID");
     if (rules.isFrozenDid(this.didStrikes(identity.did))) throw new Error("this DID is frozen");
@@ -296,6 +309,19 @@ export class MockContract {
     };
     this.take(sender, funds);
     this.passports.set(state.id.toString(), state);
+    return [
+      {
+        type: "passport_created",
+        attributes: {
+          passport_id: state.id.toString(),
+          owner: sender,
+          owner_did: state.ownerDid,
+          kyc_level: state.kycLevel,
+          budget: budget.toString(),
+          bond: bond.toString(),
+        },
+      },
+    ];
   }
 
   private take(from: string, amount: bigint): void {
@@ -374,7 +400,8 @@ export class MockContract {
       events.push({ type: "refused", attributes: { ...ids, ...amounts, reason: refusal } });
     }
     if (refusal !== undefined && outcome.strike) {
-      events.push(this.strike(p, refusal));
+      const struck = this.strike(p, refusal);
+      events.push(...struck);
       events.push(
         ...this.slash(
           p,
@@ -382,7 +409,8 @@ export class MockContract {
           rules.slashAmount(outcome.slash, p.bond, p.allowed.get(iou.payee) ?? 0n),
         ),
       );
-      events.push(...this.frozenEvents(p));
+      // Only the strike that reaches the threshold freezes.
+      if (struck.length > 0) events.push(...this.frozenEvents(p));
     }
     return events;
   }
@@ -447,28 +475,33 @@ export class MockContract {
       seq: first.seq > last.seq ? first.seq : last.seq,
       cumulative: highest > last.cumulative ? highest : last.cumulative,
     });
-    const events: ContractEvent[] = [this.strike(p, "equivocation")];
+    const struck = this.strike(p, "equivocation");
+    const events: ContractEvent[] = [...struck];
     events.push(...this.slash(p, first.payee, slash));
     events.push(...this.slash(p, reporter, reward));
-    events.push(...this.frozenEvents(p));
+    if (struck.length > 0) events.push(...this.frozenEvents(p));
     return events;
   }
 
-  private strike(p: State, reason: string): ContractEvent {
+  /** A frozen DID takes no more strikes: the count stays at the one that froze it. */
+  private strike(p: State, reason: string): ContractEvent[] {
+    if (this.frozenAt.has(p.ownerDid)) return [];
     const count = this.didStrikes(p.ownerDid) + 1;
     this.strikes.set(p.ownerDid, count);
     if (rules.isFrozenDid(count) && !this.frozenAt.has(p.ownerDid)) {
       this.frozenAt.set(p.ownerDid, this.now());
     }
-    return {
-      type: "strike",
-      attributes: {
-        passport_id: p.id.toString(),
-        owner_did: p.ownerDid,
-        reason,
-        strikes: String(count),
+    return [
+      {
+        type: "strike",
+        attributes: {
+          passport_id: p.id.toString(),
+          owner_did: p.ownerDid,
+          reason,
+          strikes: String(count),
+        },
       },
-    };
+    ];
   }
 
   private slash(p: State, payee: string, amount: bigint): ContractEvent[] {

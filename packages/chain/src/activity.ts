@@ -1,5 +1,5 @@
 // Passport activity read from the contract's transactions over RPC.
-import { PAGE_SIZE, type Activity, type ActivitySource } from "@arrhessa/core";
+import { activityType, PAGE_SIZE, type Activity, type ActivitySource } from "@arrhessa/core";
 import { DEPLOYMENT } from "./config.ts";
 
 export interface RpcTx {
@@ -12,25 +12,42 @@ export interface RpcTx {
 /** Room for this many events in one block when a position is packed into one number. */
 const PER_BLOCK = 100_000;
 
-/** What one transaction did to passports. `time` is filled in by the caller. */
+/**
+ * What one transaction did to passports. `time` is filled in by the caller.
+ *
+ * Creation and revoking are each told twice: by the contract's own event (`wasm-passport_created`,
+ * `wasm-revoked`, from version 0.2.0) and by the action attributes on the plain `wasm` event.
+ * One of the two is used, never both: the own event when the transaction has one for that
+ * passport, otherwise the action.
+ */
 export function activityOf(tx: RpcTx, contract: string): Activity[] {
-  const records: Activity[] = [];
-  tx.tx_result.events.forEach((event, position) => {
+  const events = tx.tx_result.events.flatMap((event, position) => {
     const attributes = Object.fromEntries(event.attributes.map((a) => [a.key, a.value]));
-    if (attributes["_contract_address"] !== contract) return;
+    if (attributes["_contract_address"] !== contract) return [];
     delete attributes["_contract_address"];
     delete attributes["msg_index"];
+    return [{ type: event.type, position, attributes }];
+  });
+  const told = new Set(
+    events
+      .filter((e) => e.type === "wasm-passport_created" || e.type === "wasm-revoked")
+      .map((e) => `${activityType(e.type.slice("wasm-".length))} ${e.attributes["passport_id"]}`),
+  );
+
+  const records: Activity[] = [];
+  for (const { type: eventType, position, attributes } of events) {
     let type: string;
-    if (event.type.startsWith("wasm-")) type = event.type.slice("wasm-".length);
-    // The contract has no event of its own for these two (spec: proposed).
+    if (eventType.startsWith("wasm-")) type = activityType(eventType.slice("wasm-".length));
     else if (attributes["action"] === "create_passport") type = "created";
     else if (attributes["action"] === "revoke") type = "revoked";
-    else return;
+    else continue;
     const passportId = attributes["passport_id"];
-    if (!passportId) return;
+    if (!passportId) continue;
+    // Told by the contract's own event: skip the action's version of the same thing.
+    if (!eventType.startsWith("wasm-") && told.has(`${type} ${passportId}`)) continue;
     const id = Number(tx.height) * PER_BLOCK + tx.index * 100 + position;
     records.push({ id, time: 0, passportId, type, attributes, txHash: tx.hash });
-  });
+  }
   return records;
 }
 

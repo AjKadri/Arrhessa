@@ -36,3 +36,10 @@ export function httpActivitySource(url: string): ActivitySource {
     },
   };
 }
+
+/**
+ * What the feed calls an event. The contract's `passport_created` is "created" here, as it was
+ * when creation was read from the wasm action.
+ */
+export const activityType = (eventType: string): string =>
+  eventType === "passport_created" ? "created" : eventType;

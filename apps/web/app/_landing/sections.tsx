@@ -78,11 +78,11 @@ export function Proof() {
           <li>
             The 9 spec scenarios pass on testnet:{" "}
             <a
-              href="https://github.com/AjKadri/Arrhessa/blob/lane-b/packages/chain/runs/scenarios-2026-12-15T00-00-38-584Z.json"
+              href="https://github.com/AjKadri/Arrhessa/blob/lane-b/packages/chain/runs/scenarios-2026-12-17T11-36-25-955Z.json"
               target="_blank"
               rel="noopener"
             >
-              run record with 67 transaction hashes
+              run record with 42 scenario transactions
             </a>
           </li>
         </ul>

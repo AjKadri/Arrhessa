@@ -1,7 +1,7 @@
 # Run records
 
 Everything here happened on the ME testnet (`mechain_400-1`), on the deployed contract
-`me1uhezckzgw0n6yzqth4vej6rtamrq0ytw4r9ar7jnsykn6k300lmsky58y2` (code 145). Each hash opens on the
+`me1uhezckzgw0n6yzqth4vej6rtamrq0ytw4r9ar7jnsykn6k300lmsky58y2` (code 185; runs before Dec 17 used code 145). Each hash opens on the
 explorer at `https://www.explorer-testnet.me/transactions/<hash>`.
 
 ## Headline: a new user, from nothing to a slash, in under three minutes
@@ -40,9 +40,10 @@ the landing page always show recent activity (see [demo-agent.md](demo-agent.md)
 ## The nine spec scenarios
 
 All nine scenarios of `spec/scenarios.json` pass on testnet when driven from the TypeScript client
-(amounts divided by 100, one fresh contract instance per scenario). The record, with 67
-transaction hashes, is
-[packages/chain/runs/scenarios-2026-12-15T00-00-38-584Z.json](../packages/chain/runs/scenarios-2026-12-15T00-00-38-584Z.json).
+(amounts divided by 100, one fresh contract instance per scenario). The record, with 42 scenario
+transactions (plus the setup and cleanup transactions), is the Dec 17 run against code 185:
+[packages/chain/runs/scenarios-2026-12-17T11-36-25-955Z.json](../packages/chain/runs/scenarios-2026-12-17T11-36-25-955Z.json).
+The earlier Dec 15 run, against code 145, is kept beside it.
 
 ## A rogue run by hand
 

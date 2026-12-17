@@ -100,12 +100,34 @@ function accept(challenge: Record<string, unknown>, passport: AgentPassport): Ch
   return { price: BigInt(price), payee };
 }
 
-// Calls to one payee go one at a time, so IOUs arrive in seq order.
 /** The key a passport's signed amounts are kept under in a PayeeStore. */
 export function passportKey(passport: { chainId: string; contract: string; id: bigint }): string {
   return JSON.stringify([passport.chainId, passport.contract, String(passport.id)]);
 }
 
+/**
+ * Stops counting `amount` if the server said no, or that it did not serve the call. The seq stays
+ * used. Without this, every refused call would still be paid for by the next accepted one. After
+ * a network error or any other status we cannot know, so the amount stays counted.
+ */
+export async function releaseIfNotServed(
+  response: Response,
+  store: PayeeStore,
+  key: string,
+  { payee, seq, amount }: { payee: string; seq: bigint; amount: bigint },
+): Promise<void> {
+  const released = response.headers.get("x-iou-released") === seq.toString();
+  const refused = response.status === 402 && typeof (await body(response)).reason === "string";
+  if (!released && !refused) return;
+  await store.update(key, (current) => {
+    const mine = current[payee];
+    return mine?.seq === seq
+      ? { ...current, [payee]: { seq, cumulative: mine.cumulative - amount } }
+      : current;
+  });
+}
+
+// Calls to one payee go one at a time, so IOUs arrive in seq order.
 const queues = new WeakMap<PayeeStore, Map<string, Promise<unknown>>>();
 
 function inTurn<T>(store: PayeeStore, key: string, task: () => Promise<T>): Promise<T> {
@@ -183,17 +205,7 @@ export async function arrhessaFetch(
     );
     const paid = await send(url, { ...init, headers });
 
-    // The server said no, or that it did not serve the call: stop counting this price. The seq stays used. Without this, every
-    // refused call would still be paid for by the next accepted one. After a network error
-    // or any other status we cannot know, so the price stays counted.
-    const released = paid.headers.get("x-iou-released") === mine.seq.toString();
-    if (released || (paid.status === 402 && typeof (await body(paid)).reason === "string")) {
-      await store.update(key, (current) =>
-        current[payee]?.seq === mine.seq
-          ? { ...current, [payee]: { seq: mine.seq, cumulative: mine.cumulative - price } }
-          : current,
-      );
-    }
+    await releaseIfNotServed(paid, store, key, { payee, seq: mine.seq, amount: price });
     return paid;
   });
 }

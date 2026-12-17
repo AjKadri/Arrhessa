@@ -93,4 +93,9 @@ describe("rogueRun", () => {
     const roomy = client({ budget_remaining: "9000000" });
     await expect(run(roomy).done).rejects.toBeInstanceOf(RogueImpossible);
   });
+
+  it("says so when the passport has nothing left to overspend", async () => {
+    const spent = client({ budget_remaining: "0" });
+    await expect(run(spent).done).rejects.toThrow("already spent its budget or its daily limit");
+  });
 });

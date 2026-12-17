@@ -1,5 +1,5 @@
 import { encodeIouHeader, sign, type ContractClient } from "@arrhessa/core";
-import { agentPassport, passportKey } from "./fetch.ts";
+import { agentPassport, passportKey, releaseIfNotServed } from "./fetch.ts";
 import type { PayeeStore } from "./store.ts";
 
 /** One paid API the rogue agent calls. */
@@ -70,7 +70,10 @@ export async function rogueRun(options: RogueOptions): Promise<RogueResult> {
     // The fewest calls' worth that is short together: two of them are over what is left.
     units = free / (2n * price) + 1n;
     // Short means: each IOU fits on its own, both together do not.
-    if (units > fits(first.payee) || units > fits(second.payee) || free <= 0n) {
+    if (free <= 0n || headroom <= 0n) {
+      throw new RogueImpossible("this passport has already spent its budget or its daily limit");
+    }
+    if (units > fits(first.payee) || units > fits(second.payee)) {
       throw new RogueImpossible(
         "the vault is not short enough to overspend within this passport's other limits",
       );
@@ -100,6 +103,11 @@ export async function rogueRun(options: RogueOptions): Promise<RogueResult> {
         "x-iou": encodeIouHeader({ ...fields, ...sign(fields, agentKey) }),
       },
       body: JSON.stringify(body),
+    });
+    await releaseIfNotServed(response, store, key, {
+      payee,
+      seq: mine.seq,
+      amount: units * price,
     });
     const text = await response.text();
     let parsed: unknown = text;

@@ -12,8 +12,8 @@ function service() {
   const rpc = process.env.RPC_URL || "https://beta-hub-26657.explorer-testnet.me";
   return (topup ??= createTopup({
     file: resolve(process.env.DATA_DIR || ".data", "topups.json"),
-    amount: BigInt(process.env.TOPUP_AMOUNT || "10000000"),
-    dailyCap: BigInt(process.env.TOPUP_DAILY_CAP || "200000000"),
+    amount: BigInt(process.env.TOPUP_AMOUNT || "25000000"),
+    dailyCap: BigInt(process.env.TOPUP_DAILY_CAP || "500000000"),
     hasMeId: async (address) => (await readMeId(REST_URL, address)) !== null,
     sender: teamSender(rpc, mnemonic, process.env.DENOM || DENOM),
   }));

@@ -58,8 +58,9 @@ export function Proof() {
       <LiveTotals />
       <div className="lp-evidence">
         <p>
-          Every number above is read from the deployed contract on the ME testnet. The contract is{" "}
-          <code className="mono">me1uhezck…sky58y2</code>.
+          Passports, settlements and strikes are read from the deployed contract on the ME testnet,{" "}
+          <code className="mono">me1uhezck…sky58y2</code>. Paid calls are reported by the demo APIs
+          as they serve them, and reach the chain when they settle.
         </p>
         <ul>
           <li>
@@ -110,7 +111,7 @@ const faq: [string, string][] = [
   ],
   [
     "What is real, and what is not?",
-    "This runs on the ME testnet with test MEC, which has no value. ME ID data is public by address, so make no privacy assumptions. The passport on this page's live card and the totals are read from the chain. The model answers come from a small hosted model.",
+    "This runs on the ME testnet with test MEC, which has no value. ME ID data is public by address, so make no privacy assumptions. The passport on this page's live card, the settlements and the strikes are read from the chain. Paid calls are counted by the demo APIs until they settle. The model answers come from a small hosted model.",
   ],
 ];
 

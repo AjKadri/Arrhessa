@@ -2,6 +2,7 @@
 
 import { useRef, useState } from "react";
 import { formatMec, type Passport } from "@arrhessa/core";
+import { rules } from "@arrhessa/mock";
 import { agentPassport, arrhessaFetch, RogueImpossible, rogueRun } from "@arrhessa/sdk";
 import { API_URL } from "../../lib/config.ts";
 import { store } from "../../lib/agent-store.ts";
@@ -81,7 +82,7 @@ export function Playground({ passport, apis }: { passport: Passport; apis: Api[]
           : `Not served: ${response.status}`,
       );
     }
-    say("Done. The APIs settle these IOUs on chain every couple of minutes; watch the live feed.");
+    say("Done. The APIs settle these IOUs on chain within about a minute; watch the live feed.");
   }
 
   async function rogue(key: Uint8Array) {
@@ -101,8 +102,17 @@ export function Playground({ passport, apis }: { passport: Passport; apis: Api[]
         body: { text: SENTENCES[0], to: "French" },
       })) as [never, never],
     });
+    const served = (status: number) => status >= 200 && status < 300;
     for (const r of result.responses)
-      say(`${name(r.payee)}: served (${r.status}). It checked only its own IOU.`);
+      say(
+        served(r.status)
+          ? `${name(r.payee)}: served. It checked only its own IOU.`
+          : `${name(r.payee)}: not served (${r.status}), so nothing is owed for it.`,
+      );
+    if (!result.responses.every((r) => served(r.status))) {
+      say("Both APIs have to serve for the agent to overspend. Nothing was struck; try again.");
+      return;
+    }
     say(
       `Each API was promised another ${formatMec(result.units * BigInt(allowed[0]!.price))} MEC and checked only its own IOU, so both served the call. ` +
         "Together they spend past what this passport allows. When they settle, the contract refuses the second payment, a strike goes on your ME ID, and the API is paid from your bond. Watch the live feed, or open the public page.",
@@ -110,6 +120,7 @@ export function Playground({ passport, apis }: { passport: Passport; apis: Api[]
   }
 
   if (allowed.length === 0) return null;
+  const left = rules.FREEZE_THRESHOLD - passport.strikes;
   return (
     <div>
       <h3>Agent playground</h3>
@@ -120,6 +131,15 @@ export function Playground({ passport, apis }: { passport: Passport; apis: Api[]
       <button disabled={busy} onClick={() => run(paidCalls)}>
         Run agent: 4 paid calls
       </button>
+      <p>
+        A rogue run is real: it puts a strike on your ME ID and takes from your bond. You have{" "}
+        {passport.strikes} of {rules.FREEZE_THRESHOLD} strikes.{" "}
+        {left === 1 ? (
+          <strong>The next one freezes your ME ID, and it cannot be undone.</strong>
+        ) : (
+          "The third freezes your ME ID, and it cannot be undone."
+        )}
+      </p>
       <button disabled={busy || allowed.length < 2} onClick={() => run(rogue)}>
         Run rogue agent
       </button>

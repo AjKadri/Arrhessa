@@ -126,7 +126,7 @@ export function FeedList({
                 )}
                 <a href={`/verify/${item.passportId}`}>Passport {item.passportId}</a> ·{" "}
                 <time>{new Date(item.time).toLocaleTimeString()}</time>
-                {item.source === "api" && " · reported by the API, not settled yet"}
+                {item.source === "api" && " · reported by the API, settles in a batch"}
                 {item.simulated && item.source === "contract" && " · simulated, no transaction"}
                 {item.txHash && (
                   <>

@@ -124,6 +124,7 @@ export function Passports({ wallet, did }: { wallet: Wallet; did: string }) {
   const find = (all: Passport[], id: string) => all.find((p) => p.passport_id === id)!;
 
   if (!passports) return <p>{problem || "Loading passports…"}</p>;
+  const frozen = passports.some((p) => p.status === "frozen");
   const usable = passports.some((p) => p.owner === wallet.address && p.status === "active");
 
   return (
@@ -195,7 +196,16 @@ export function Passports({ wallet, did }: { wallet: Wallet; did: string }) {
           </p>
         </section>
       ))}
-      {!usable && (
+      {frozen && (
+        <section>
+          <h2>Your ME ID is frozen</h2>
+          <p>
+            It has three strikes, so it cannot open another passport. You can revoke this one and
+            withdraw what is left 10 minutes later.
+          </p>
+        </section>
+      )}
+      {!usable && !frozen && (
         <section>
           <h2>Create a passport</h2>
           {SIMULATED && (

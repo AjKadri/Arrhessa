@@ -1,11 +1,13 @@
 import { mkdtemp, rm } from "node:fs/promises";
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { secp256k1 } from "@noble/curves/secp256k1.js";
 import { decodeIouHeader, encodeIouHeader, type ContractClient } from "@arrhessa/core";
 import { afterEach, describe, expect, it } from "vitest";
-import { createSettler, fileLedger } from "../src/index.ts";
-import { api, chain, header, PRICE } from "./helpers.ts";
+import { arrhessa, createSettler, fileLedger, memoryLedger } from "../src/index.ts";
+import { api, chain, chainId, contract, header, PRICE } from "./helpers.ts";
 
 const open: Array<() => void> = [];
 afterEach(() => open.splice(0).forEach((close) => close()));
@@ -128,4 +130,38 @@ describe("settler", () => {
     expect(mock.balanceOf("summarise")).toBe(2n * PRICE);
     await rm(folder, { recursive: true });
   });
+});
+
+it("does not serve the same IOU again after the client hangs up on the first request", async () => {
+  const ledger = memoryLedger();
+  const client = (await chain()).as("relayer");
+  const paywall = arrhessa({ price: PRICE, payee: "summarise", client, chainId, contract, ledger });
+  let started = 0;
+  let firstStarted = () => {};
+  const running = new Promise<void>((done) => (firstStarted = done));
+  let closed = () => {};
+  const hungUp = new Promise<void>((done) => (closed = done));
+  const server = createServer((req, res) => {
+    res.on("close", () => closed());
+    // The handler is still working (a model call) when the client goes away.
+    void paywall(req, res, () => {
+      started++;
+      if (started === 1) firstStarted();
+      else res.end("done");
+    });
+  });
+  await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
+  open.push(() => server.close());
+  const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}/`;
+  const headers = { "x-iou": header(1n, PRICE) };
+
+  const abort = new AbortController();
+  const first = fetch(url, { headers, signal: abort.signal }).catch(() => {});
+  await running;
+  abort.abort();
+  await first;
+  await hungUp;
+  const second = await fetch(url, { headers });
+  expect(started).toBe(1);
+  expect(second.status).toBe(402);
 });

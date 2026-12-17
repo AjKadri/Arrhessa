@@ -209,7 +209,8 @@ export function arrhessa(options: PaywallOptions) {
       }
       return (writeHead as (...args: unknown[]) => ServerResponse).call(this, status, ...rest);
     } as typeof res.writeHead;
-    res.on("close", () => pending.get(id)?.delete(reserved));
+    // If the client hangs up first, the reservation stays until the handler answers. Dropping it
+    // would let the same IOU start the work again for free.
     next();
   };
 }

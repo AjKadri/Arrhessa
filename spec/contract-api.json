@@ -245,7 +245,7 @@
                 "iou"
               ],
               "additionalProperties": false,
-              "description": "Anyone may submit; funds go to the payee. A violation does not error. Unlisted payee: `refused` and `strike`, nothing paid. Over the per-call cap: pays up to (seq - settled_seq) * per_call_cap and refuses the rest, with a `strike`. Over the daily cap or the budget: nothing from the budget, `strike`, and that amount is slashed from the bond. Each closes the IOU. One settlement slashes at most the payee's allowance from the bond (an unlisted payee's is zero). Once the owner's DID is frozen, nothing more is paid from the bond, including during the grace period; the settlement that causes the freeze still slashes."
+              "description": "Anyone may submit; funds go to the payee. A violation does not error. Unlisted payee: `refused` and `strike`, nothing paid. Over the per-call cap: pays up to (seq - settled_seq) * per_call_cap and refuses the rest, with a `strike`. Over the daily cap or the budget: nothing from the budget, `strike`, and that amount is slashed from the bond. Each closes the IOU. One settlement slashes at most the payee's allowance from the bond (an unlisted payee's is zero). Once the owner's DID is frozen, nothing more is paid from the bond, including during the grace period; the settlement that causes the freeze still slashes. Once the DID is frozen, a violation is still refused and still closes the IOU, but records no strike: the count stays at the strike that froze it."
             }
           },
           "required": [
@@ -582,7 +582,7 @@
             "strikes"
           ],
           "additionalProperties": false,
-          "description": "A strike was recorded against the owner's DID. `reason` is a RefusalReason or `equivocation`. Emitted by the contract as `wasm-strike`."
+          "description": "A strike was recorded against the owner's DID. `reason` is a RefusalReason or `equivocation`. Not emitted once the DID is frozen, so `strikes` never goes past the freeze threshold. Emitted by the contract as `wasm-strike`."
         },
         "slashed": {
           "type": "object",
@@ -665,7 +665,7 @@
             "bond"
           ],
           "additionalProperties": false,
-          "description": "PROPOSED, not emitted by code 145. A passport was opened. Would be emitted as `wasm-passport_created`. Until then an indexer can read passport_id, owner and owner_did from the `wasm` event with action=create_passport."
+          "description": "A passport was opened. kyc_level is the owner's ME ID KYC level as a number. Emitted by the contract as `wasm-passport_created` from version 0.2.0. The `wasm` event with action=create_passport still carries passport_id, owner and owner_did, so read one of the two, not both."
         },
         "revoked": {
           "type": "object",
@@ -686,7 +686,7 @@
             "withdraw_after"
           ],
           "additionalProperties": false,
-          "description": "PROPOSED, not emitted by code 145. The owner revoked a passport; withdraw_after is in seconds. Would be emitted as `wasm-revoked`. Until then: the `wasm` event with action=revoke."
+          "description": "The owner revoked a passport; withdraw_after is the unix time in seconds after which withdraw opens (the revoke's block time + 600). Emitted by the contract as `wasm-revoked` from version 0.2.0. The `wasm` event with action=revoke still carries passport_id and withdraw_after, so read one of the two, not both."
         },
         "withdrawn": {
           "type": "object",

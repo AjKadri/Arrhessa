@@ -7,3 +7,4 @@ pnpm-lock.yaml
 .data/
 next-env.d.ts
 .claude/
+packages/chain/runs/

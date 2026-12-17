@@ -112,13 +112,13 @@ signature: signed by the agent's key`}</pre>
   },
   {
     title: "A rogue agent overspends",
-    text: "It signs more than the budget can cover across two APIs. Each API checked only its own IOU. The contract refuses the second, records a strike against the owner's ME ID, and the bond pays the API.",
+    text: "It spends past what its passport allows, across two APIs. Each API checked only its own IOU. The contract refuses the second payment, records a strike on the owner's ME ID, and the API is paid from the bond.",
     screen: (
       <>
         <h4>Passport 3: second settlement</h4>
-        <p className="lp-red mono">Refused: not enough budget</p>
+        <p className="lp-red mono">Refused: the agent spent more than the vault holds</p>
         <p className="lp-red mono">Strike 1 on the owner's ME ID</p>
-        <p className="lp-ok mono">0.02 MEC slashed from the bond, paid to the API</p>
+        <p className="lp-ok mono">The API was paid 0.02 MEC from the bond</p>
         <p className="lp-proof">
           <Tx hash={RUN.refused}>Open the transaction on the explorer →</Tx>
         </p>

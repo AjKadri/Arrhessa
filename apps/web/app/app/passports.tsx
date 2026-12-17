@@ -9,6 +9,7 @@ import { FeedList } from "../../lib/feed.tsx";
 import type { Wallet } from "../../lib/wallet.ts";
 import { Playground } from "./playground.tsx";
 import { TryCall, type Api } from "./try-call.tsx";
+import { TxStatus, type TxState } from "./tx-status.tsx";
 
 const toBase64 = (bytes: Uint8Array) => btoa(String.fromCharCode(...bytes));
 
@@ -16,7 +17,7 @@ export function Passports({ wallet, did }: { wallet: Wallet; did: string }) {
   const client = useMemo(() => contractClient(wallet.privateKey), [wallet]);
   const [passports, setPassports] = useState<Passport[]>();
   const [apis, setApis] = useState<Api[]>();
-  const [status, setStatus] = useState("");
+  const [status, setStatus] = useState<TxState>();
   const [problem, setProblem] = useState("");
   const [busy, setBusy] = useState(false);
   // State updates too late to stop a double click; a ref does not.
@@ -54,18 +55,28 @@ export function Passports({ wallet, did }: { wallet: Wallet; did: string }) {
     if (inFlight.current) return;
     inFlight.current = true;
     setBusy(true);
-    setStatus(`${label}: sending…`);
+    setStatus({ phase: "pending", label, since: Date.now() });
     let failure = "";
+    let txHash: string | undefined;
     try {
-      await client.execute(msg, funds);
+      txHash = (await client.execute(msg, funds)).txHash;
     } catch (error) {
       failure = (error as Error).message;
     }
     try {
       const done = landed(await refresh());
-      setStatus(done ? `${label}: done.` : `${label}: did not happen. ${failure}`);
+      setStatus(
+        done
+          ? { phase: "confirmed", label, txHash }
+          : {
+              phase: "failed",
+              label,
+              reason: failure,
+              retry: () => void send(label, msg, funds, landed),
+            },
+      );
     } catch {
-      setStatus(`${label}: could not confirm. Check again when the service is back. ${failure}`);
+      setStatus({ phase: "unsure", label, reason: failure });
     }
     inFlight.current = false;
     setBusy(false);
@@ -106,7 +117,7 @@ export function Passports({ wallet, did }: { wallet: Wallet; did: string }) {
         (all) => all.some((p) => p.agent_pubkey === pubkey),
       );
     } catch (error) {
-      setStatus((error as Error).message);
+      setStatus({ phase: "invalid", reason: (error as Error).message });
     }
   }
 
@@ -118,7 +129,7 @@ export function Passports({ wallet, did }: { wallet: Wallet; did: string }) {
   return (
     <>
       {problem && <p className="error">{problem}</p>}
-      {status && <p role="status">{status}</p>}
+      {status && <TxStatus state={status} />}
       {passports.map((p) => (
         <section key={p.passport_id}>
           <h2>

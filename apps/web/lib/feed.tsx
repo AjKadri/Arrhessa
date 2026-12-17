@@ -50,14 +50,15 @@ export function useFeed(passport?: string, limit = 20) {
   return { feed, down };
 }
 
+/** Why a settlement was refused, in plain words. */
 const reasons: Record<string, string> = {
-  over_per_call_cap: "over the per-call cap",
-  over_daily_cap: "over the daily cap",
-  insufficient_budget: "not enough budget",
-  payee_not_allowed: "API not allowed",
-  equivocation: "two different IOUs with one number",
-  revoked: "passport revoked",
-  frozen: "passport frozen",
+  over_per_call_cap: "the agent signed for more than its per-call limit",
+  over_daily_cap: "the agent spent past its daily limit",
+  insufficient_budget: "the agent spent more than the vault holds",
+  payee_not_allowed: "the agent tried to pay an API that is not on its list",
+  equivocation: "the agent signed two different amounts for one payment",
+  revoked: "the passport had been revoked",
+  frozen: "the passport was frozen",
 };
 
 function describe({ type, attributes: a }: Item): string {
@@ -75,13 +76,13 @@ function describe({ type, attributes: a }: Item): string {
     case "settled":
       return `Settled: ${mec(a.paid)} paid to an API`;
     case "refused":
-      return `Settlement refused: ${why}`;
+      return `Refused: ${why}`;
     case "strike":
-      return `Strike ${a.strikes}: ${why}`;
+      return `Strike ${a.strikes} on the owner's ME ID: ${why}`;
     case "slashed":
-      return `Slashed ${mec(a.amount)} from the bond`;
+      return `The API was paid ${mec(a.amount)} from the bond`;
     case "frozen":
-      return "Frozen after repeated strikes";
+      return "Frozen after three strikes";
     case "withdrawn":
       return "Owner withdrew what was left";
     default:
@@ -89,8 +90,21 @@ function describe({ type, attributes: a }: Item): string {
   }
 }
 
-export function FeedList({ passport, limit }: { passport?: string; limit?: number }) {
-  const { feed, down } = useFeed(passport, limit);
+export function FeedList({
+  passport,
+  limit = 20,
+  owner,
+}: {
+  passport?: string;
+  limit?: number;
+  /** Only passports owned by this ME ID. */
+  owner?: string;
+}) {
+  const { feed: all, down } = useFeed(passport, owner ? 100 : limit);
+  const feed = all && {
+    ...all,
+    events: owner ? all.events.filter((e) => e.ownerDid === owner).slice(0, limit) : all.events,
+  };
   if (!feed) return <p>{down ? "The activity feed is unreachable. Trying again." : "Loading…"}</p>;
   return (
     <>

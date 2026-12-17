@@ -104,8 +104,8 @@ export function Playground({ passport, apis }: { passport: Passport; apis: Api[]
     for (const r of result.responses)
       say(`${name(r.payee)}: served (${r.status}). It checked only its own IOU.`);
     say(
-      `Each API was promised another ${formatMec(result.units * BigInt(allowed[0]!.price))} MEC, together more than is left in the vault. ` +
-        "When they settle, the second is refused, a strike goes on your ME ID and your bond repays that API. Watch the live feed, or open the public page.",
+      `Each API was promised another ${formatMec(result.units * BigInt(allowed[0]!.price))} MEC and checked only its own IOU, so both served the call. ` +
+        "Together they spend past what this passport allows. When they settle, the contract refuses the second payment, a strike goes on your ME ID, and the API is paid from your bond. Watch the live feed, or open the public page.",
     );
   }
 

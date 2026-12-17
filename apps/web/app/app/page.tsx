@@ -2,11 +2,12 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { formatMec, readBalance, readMeId, type MeId } from "@arrhessa/core";
-import { DENOM, FAUCET_URL, REST_URL, SIMULATED } from "../../lib/config.ts";
+import { DEMO_AGENT_DID, DENOM, FAUCET_URL, REST_URL, SIMULATED } from "../../lib/config.ts";
 import { load, save, saveOnce } from "../../lib/db.ts";
 import { FeedList, useFeed } from "../../lib/feed.tsx";
 import { newMnemonic, walletFrom, type Wallet } from "../../lib/wallet.ts";
 import { Passports } from "./passports.tsx";
+import { clock, useElapsed } from "./tx-status.tsx";
 
 type Session =
   { state: "loading" } | { state: "out" } | { state: "in"; wallet: Wallet; phrase?: string };
@@ -53,26 +54,53 @@ export default function AppPage() {
   const { wallet, phrase } = session;
   if (phrase) {
     return (
-      <section>
-        <h2>Write down your recovery phrase</h2>
-        <p>
-          <code>{phrase}</code>
-        </p>
-        <p>
-          It is shown only until you confirm. It is stored in this browser without a password, so
-          use this wallet for testnet only.
-        </p>
-        <button
-          onClick={() =>
-            save("backup-confirmed", true).then(() => setSession({ state: "in", wallet }))
-          }
-        >
-          I have written it down
-        </button>
-      </section>
+      <PhraseScreen
+        phrase={phrase}
+        confirm={() =>
+          save("backup-confirmed", true).then(() => setSession({ state: "in", wallet }))
+        }
+      />
     );
   }
   return <Onboarding wallet={wallet} />;
+}
+
+/** The recovery phrase stays hidden until asked for, so a screen recording cannot catch it. */
+function PhraseScreen({ phrase, confirm }: { phrase: string; confirm: () => void }) {
+  const [shown, setShown] = useState(false);
+  const [seen, setSeen] = useState(false);
+  return (
+    <section>
+      <h2>Write down your recovery phrase</h2>
+      <p>
+        Recording your screen? Keep the phrase hidden until you have stopped. Anyone who sees it can
+        use this wallet.
+      </p>
+      <p>
+        {shown ? (
+          <code>{phrase}</code>
+        ) : (
+          <code aria-label="Recovery phrase hidden">•••• •••• •••• •••• •••• ••••</code>
+        )}
+      </p>
+      <button
+        onClick={() => {
+          setShown(!shown);
+          setSeen(true);
+        }}
+      >
+        {shown ? "Hide it again" : "Show my recovery phrase"}
+      </button>
+      <p>
+        It is shown only until you confirm. It is stored in this browser without a password, so use
+        this wallet for testnet only.
+      </p>
+      <button disabled={!seen} onClick={confirm}>
+        I have written it down
+      </button>
+      {!seen && <p>Show the phrase and write it down first.</p>}
+    </section>
+  );
 }
 
 function Onboarding({ wallet }: { wallet: Wallet }) {
@@ -136,6 +164,8 @@ function Onboarding({ wallet }: { wallet: Wallet }) {
   const faucet = () => {
     void navigator.clipboard.writeText(address).catch(() => {});
     window.open(FAUCET_URL, "_blank", "noopener");
+    // The wait starts when the faucet is opened.
+    void save(`meid-wait ${address}`, Date.now());
   };
   const ready = Boolean(meId) && (balance ?? 0n) > 0n;
   const mark = (done: boolean) => (done ? "✅" : "⬜");
@@ -154,6 +184,7 @@ function Onboarding({ wallet }: { wallet: Wallet }) {
         </p>
         {!meId && (
           <>
+            {meId === null && <MeIdWait address={address} />}
             <button onClick={faucet}>Copy address and open the faucet</button>
             <p>
               Click Testnet ME ID → paste your address (already copied) → Apply. No email needed.
@@ -178,18 +209,46 @@ function Onboarding({ wallet }: { wallet: Wallet }) {
   );
 }
 
-/** Something real to look at while the ME ID reaches the chain. */
+/** How long the ME ID has been coming, and how long it usually takes. */
+function MeIdWait({ address }: { address: string }) {
+  const [since, setSince] = useState<number>();
+  useEffect(() => {
+    // Kept across reloads; the faucet button starts it over.
+    saveOnce(`meid-wait ${address}`, Date.now())
+      .then(setSince)
+      .catch(() => setSince(Date.now()));
+  }, [address]);
+  return since === undefined ? null : <WaitClock since={since} />;
+}
+
+function WaitClock({ since }: { since: number }) {
+  const seconds = useElapsed(since);
+  return (
+    <p role="status">
+      <span className="spinner" aria-hidden /> Waiting for your ME ID: {clock(seconds)}. It usually
+      takes 2–4 minutes, and this ticks by itself when it arrives.
+    </p>
+  );
+}
+
+/** Something real to look at while the ME ID reaches the chain: the demo agent at work. */
 function Meanwhile() {
-  const newest = useFeed(undefined, 1).feed?.events[0]?.passportId;
+  const events = useFeed(undefined, 100).feed?.events ?? [];
+  const mine = DEMO_AGENT_DID ? events.filter((e) => e.ownerDid === DEMO_AGENT_DID) : events;
+  const newest = mine[0]?.passportId;
   return (
     <section>
-      <h2>Meanwhile: recent passport activity</h2>
+      <h2>
+        {DEMO_AGENT_DID
+          ? "Meanwhile: the Arrhessa demo agent, live"
+          : "Meanwhile: recent passport activity"}
+      </h2>
       {SIMULATED && (
         <p>
           <strong>Simulated contract</strong> data.
         </p>
       )}
-      <FeedList limit={8} />
+      <FeedList limit={8} {...(DEMO_AGENT_DID && { owner: DEMO_AGENT_DID })} />
       {newest && (
         <p>
           <a href={`/verify/${newest}`} target="_blank" rel="noopener">

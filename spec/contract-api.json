@@ -245,7 +245,7 @@
                 "iou"
               ],
               "additionalProperties": false,
-              "description": "Anyone may submit; funds go to the payee. A violation does not error. PENDING Lane A sign-off: unlisted payee: `refused` and `strike`, nothing paid. Over the per-call cap: pays up to (seq - settled_seq) * per_call_cap and refuses the rest, with a `strike`. Over the daily cap or the budget: nothing from the budget, `strike`, and that amount is slashed from the bond. Each closes the IOU. One settlement slashes at most the payee's allowance from the bond (an unlisted payee's is zero). Once the owner's DID is frozen, nothing more is paid from the bond, including during the grace period; the settlement that causes the freeze still slashes. Once the DID is frozen, a violation is still refused and still closes the IOU, but records no strike: the count stays at the strike that froze it."
+              "description": "Anyone may submit; funds go to the payee. A violation does not error. Unlisted payee: `refused` and `strike`, nothing paid. Over the per-call cap: pays up to (seq - settled_seq) * per_call_cap and refuses the rest, with a `strike`. Over the daily cap or the budget: nothing from the budget, `strike`, and that amount is slashed from the bond. Each closes the IOU. One settlement slashes at most the payee's allowance from the bond (an unlisted payee's is zero). Once the owner's DID is frozen, nothing more is paid from the bond, including during the grace period; the settlement that causes the freeze still slashes. Once the DID is frozen, a violation is still refused and still closes the IOU, but records no strike: the count stays at the strike that froze it."
             }
           },
           "required": [
@@ -271,7 +271,7 @@
                 "second"
               ],
               "additionalProperties": false,
-              "description": "Anyone may submit. PENDING Lane A sign-off: the payee is paid from the bond at most its allowance. Once the owner's DID is frozen, neither the payee nor the reporter is paid from the bond."
+              "description": "Anyone may submit. The payee is paid from the bond at most its allowance. Once the owner's DID is frozen, neither the payee nor the reporter is paid from the bond."
             }
           },
           "required": [
@@ -293,7 +293,7 @@
                 "passport_id"
               ],
               "additionalProperties": false,
-              "description": "PENDING Lane A sign-off. Owner only, once more than 10 minutes have passed since revoke (and since a freeze, if any). Returns the remaining budget and bond."
+              "description": "Owner only, once more than 10 minutes have passed since revoke (and since a freeze, if any). Returns the remaining budget and bond."
             }
           },
           "required": [

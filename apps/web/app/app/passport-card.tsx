@@ -4,7 +4,7 @@ import type { FormEvent } from "react";
 import { formatMec, parseMec, type ExecuteMsg, type Passport } from "@arrhessa/core";
 import { SIMULATED } from "../../lib/config.ts";
 import { FeedList } from "../../lib/feed.tsx";
-import { usedPercent } from "../../lib/passport-state.ts";
+import { exitButtons, usedPercent } from "../../lib/passport-state.ts";
 import { StateNote, usePassportView } from "../../lib/state-note.tsx";
 import { Playground } from "./playground.tsx";
 import { TryCall, type Api } from "./try-call.tsx";
@@ -40,6 +40,7 @@ export function PassportCard({
   const id = p.passport_id;
   const find = (all: Passport[]) => all.find((x) => x.passport_id === id)!;
   const open = view.screen !== "withdrawn";
+  const exit = exitButtons(view, view.wait, view);
   const percent = usedPercent(p.spent_today, p.daily_cap);
 
   function addFunds(event: FormEvent<HTMLFormElement>) {
@@ -111,7 +112,7 @@ export function PassportCard({
       ) : (
         open && (
           <>
-            {!view.revoked ? (
+            {exit.revoke && (
               <>
                 <button
                   className="quiet"
@@ -133,9 +134,10 @@ export function PassportCard({
                   what they earned.
                 </p>
               </>
-            ) : (
+            )}
+            {exit.withdraw !== "hidden" && (
               <button
-                disabled={busy || view.wait > 0}
+                disabled={busy || exit.withdraw === "disabled"}
                 onClick={() =>
                   send(id, "Withdraw", { withdraw: { passport_id: id } }, 0n, (all) => {
                     const now = find(all);

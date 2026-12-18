@@ -5,6 +5,7 @@ import { formatMec, parseMec, publicKeyOf, type Passport } from "@arrhessa/core"
 import { API_URL, SIMULATED } from "../../lib/config.ts";
 import { contractClient } from "../../lib/contract.ts";
 import { save } from "../../lib/db.ts";
+import { txOutcome } from "../../lib/passport-state.ts";
 import type { Wallet } from "../../lib/wallet.ts";
 import { PassportCard, type Send } from "./passport-card.tsx";
 import type { Api } from "./try-call.tsx";
@@ -52,25 +53,26 @@ export function Passports({ wallet, did }: { wallet: Wallet; did: string }) {
     const show = (state: TxState) => setStatus({ at, state });
     show({ phase: "pending", label, since: Date.now() });
     let failure = "";
+    let caught: unknown;
     let sent = false;
     let txHash: string | undefined;
     try {
       txHash = (await client.execute(msg, funds)).txHash;
       sent = true;
     } catch (error) {
+      caught = error;
       failure = (error as Error).message;
     }
     try {
       const all = await refresh();
+      const outcome = txOutcome(sent, !sent && landed(all), caught);
+      const retry = () => void send(at, label, msg, funds, landed);
       show(
-        sent || landed(all)
-          ? { phase: "confirmed", label, txHash }
-          : {
-              phase: "failed",
-              label,
-              reason: failure,
-              retry: () => void send(at, label, msg, funds, landed),
-            },
+        outcome === "confirmed"
+          ? { phase: outcome, label, txHash }
+          : outcome === "failed"
+            ? { phase: outcome, label, reason: failure, retry }
+            : { phase: outcome, label, reason: failure },
       );
     } catch {
       show({ phase: "unsure", label, reason: failure });

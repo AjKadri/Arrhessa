@@ -88,7 +88,7 @@ export function Playground({ passport, apis }: { passport: Passport; apis: Api[]
   async function rogue(key: Uint8Array) {
     if (allowed.length < 2) throw new Error("allow both APIs on the passport first");
     const chain = await contractIds();
-    say("The agent signs an IOU for each API that the vault cannot cover together…");
+    say("The agent signs an IOU for each API that its limits cannot cover together…");
     const result = await rogueRun({
       client: contractClient(),
       passportId: passport.passport_id,

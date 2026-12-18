@@ -86,8 +86,8 @@ export function TxStatus({ state }: { state: TxState }) {
     case "unsure":
       return (
         <p role="status">
-          {state.label}: could not confirm. The service may be down; it will show here when it is
-          back. {state.reason}
+          {state.label}: could not confirm. It may still go through, so check the feed and your
+          passport before trying again. {state.reason}
         </p>
       );
   }

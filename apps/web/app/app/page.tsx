@@ -110,6 +110,7 @@ function Onboarding({ wallet }: { wallet: Wallet }) {
   const [balance, setBalance] = useState<bigint>();
   const [unreachable, setUnreachable] = useState(false);
   const [topup, setTopup] = useState("");
+  const [waitRound, setWaitRound] = useState(0);
 
   useEffect(() => {
     let stopped = false;
@@ -165,8 +166,8 @@ function Onboarding({ wallet }: { wallet: Wallet }) {
   const faucet = () => {
     void navigator.clipboard.writeText(address).catch(() => {});
     window.open(FAUCET_URL, "_blank", "noopener");
-    // The wait starts when the faucet is opened.
-    void save(`meid-wait ${address}`, Date.now());
+    // The wait starts when the faucet is opened; the clock is remade to read the new start.
+    void save(`meid-wait ${address}`, Date.now()).then(() => setWaitRound((n) => n + 1));
   };
   const ready = Boolean(meId) && (balance ?? 0n) > 0n;
   const mark = (done: boolean) => (done ? "✅" : "⬜");
@@ -185,7 +186,7 @@ function Onboarding({ wallet }: { wallet: Wallet }) {
         </p>
         {!meId && (
           <>
-            {meId === null && <MeIdWait address={address} />}
+            {meId === null && <MeIdWait key={waitRound} address={address} />}
             <button onClick={faucet}>Copy address and open the faucet</button>
             <p>
               Click Testnet ME ID → paste your address (already copied) → Apply. No email needed.

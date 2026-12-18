@@ -1,5 +1,5 @@
 // What to show for a passport, worked out from the contract's view of it and the activity feed.
-import type { Passport } from "@arrhessa/core";
+import { ChainUnreachable, type Passport } from "@arrhessa/core";
 
 /** The contract's wait after a revoke, and after a freeze, before a withdraw. */
 const GRACE_MS = 600_000;
@@ -44,6 +44,36 @@ export function passportView(passport: Passport, events: Seen[]): PassportView {
     }
   }
   return { screen, revoked, opensAt };
+}
+
+/**
+ * Which of Revoke and Withdraw to offer. Withdraw waits for the feed to say when it opens, but
+ * never for good: if the feed is down, or stays silent, the contract is left to decide.
+ */
+export function exitButtons(
+  view: PassportView,
+  wait: number,
+  { feedDown, waitedLong }: { feedDown: boolean; waitedLong: boolean },
+): { revoke: boolean; withdraw: "hidden" | "disabled" | "open" } {
+  const revoke = !view.revoked;
+  // A frozen passport's status hides a revoke, so without the feed it may or may not be one.
+  const maybeRevoked = view.screen === "frozen" && feedDown;
+  if (!view.revoked && !maybeRevoked) return { revoke, withdraw: "hidden" };
+  const unknown = view.revoked && view.opensAt === undefined && !feedDown && !waitedLong;
+  return { revoke, withdraw: wait > 0 || unknown ? "disabled" : "open" };
+}
+
+/**
+ * How a transaction ended. One the chain has not shown yet may still land, so it is never
+ * reported as failed: a retry could then pay twice.
+ */
+export function txOutcome(
+  sent: boolean,
+  landed: boolean,
+  error: unknown,
+): "confirmed" | "failed" | "unsure" {
+  if (sent || landed) return "confirmed";
+  return error instanceof ChainUnreachable ? "unsure" : "failed";
 }
 
 /** How much of the daily cap is used, for the bar. */

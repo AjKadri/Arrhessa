@@ -1,6 +1,12 @@
-import type { Passport } from "@arrhessa/core";
+import { ChainUnreachable, type Passport } from "@arrhessa/core";
 import { describe, expect, it } from "vitest";
-import { dateTime, passportView, usedPercent } from "../lib/passport-state.ts";
+import {
+  dateTime,
+  exitButtons,
+  passportView,
+  txOutcome,
+  usedPercent,
+} from "../lib/passport-state.ts";
 
 const passport = (over: Partial<Passport> = {}): Passport => ({
   passport_id: "7",
@@ -118,5 +124,57 @@ describe("dateTime", () => {
   it("reads like Dec 17, 14:24 in local time", () => {
     expect(dateTime(new Date(2026, 11, 17, 14, 24).getTime())).toBe("Dec 17, 14:24");
     expect(dateTime(new Date(2026, 0, 5, 0, 7).getTime())).toBe("Jan 5, 00:07");
+  });
+});
+
+describe("exitButtons", () => {
+  const revoked = { screen: "revoked", revoked: true } as const;
+  const frozen = { screen: "frozen", revoked: false } as const;
+  const feedUp = { feedDown: false, waitedLong: false };
+
+  it("offers only Revoke on an active passport", () => {
+    expect(exitButtons({ screen: "active", revoked: false }, 0, feedUp)).toEqual({
+      revoke: true,
+      withdraw: "hidden",
+    });
+  });
+
+  it("holds Withdraw until the feed says when the wait ends", () => {
+    expect(exitButtons(revoked, 0, feedUp).withdraw).toBe("disabled");
+  });
+
+  it("holds it through the countdown and opens it after", () => {
+    const known = { ...revoked, opensAt: 1 };
+    expect(exitButtons(known, 30, feedUp).withdraw).toBe("disabled");
+    expect(exitButtons(known, 0, feedUp).withdraw).toBe("open");
+  });
+
+  it("never traps the money: it opens when the feed is down or stays silent", () => {
+    expect(exitButtons(revoked, 0, { feedDown: true, waitedLong: false }).withdraw).toBe("open");
+    expect(exitButtons(revoked, 0, { feedDown: false, waitedLong: true }).withdraw).toBe("open");
+  });
+
+  it("offers both on a frozen passport whose revoke cannot be known", () => {
+    expect(exitButtons(frozen, 0, { feedDown: true, waitedLong: false })).toEqual({
+      revoke: true,
+      withdraw: "open",
+    });
+    expect(exitButtons(frozen, 0, feedUp)).toEqual({ revoke: true, withdraw: "hidden" });
+  });
+});
+
+describe("txOutcome", () => {
+  it("confirms what was sent or can be read back", () => {
+    expect(txOutcome(true, false, undefined)).toBe("confirmed");
+    expect(txOutcome(false, true, new ChainUnreachable("late"))).toBe("confirmed");
+  });
+
+  it("offers no retry for a transaction that may still land", () => {
+    const unseen = new ChainUnreachable("transaction AB was not seen on chain");
+    expect(txOutcome(false, false, unseen)).toBe("unsure");
+  });
+
+  it("fails what the chain refused", () => {
+    expect(txOutcome(false, false, new Error("insufficient funds"))).toBe("failed");
   });
 });

@@ -11,12 +11,17 @@ const BLOCK_LAG = 5;
 export interface LiveView extends PassportView {
   /** Seconds until withdraw opens. Zero when it is open, or when the time is not known. */
   wait: number;
+  /** The activity feed cannot be read, or cannot read the chain. */
+  feedDown: boolean;
+  /** A revoke has gone unexplained by the feed for a minute. */
+  waitedLong: boolean;
   withdrawn?: { budget: string; bond: string } | undefined;
 }
 
 /** The passport's state, from its own history and any freeze on its owner's other passports. */
 export function usePassportView(passport: Passport): LiveView {
-  const own = useFeed(passport.passport_id, 200).feed?.events ?? [];
+  const history = useFeed(passport.passport_id, 200);
+  const own = history.feed?.events ?? [];
   const recent = useFeed(undefined, 200).feed?.events ?? [];
   const view = passportView(passport, [...own, ...recent]);
   const [now, setNow] = useState(() => Date.now());
@@ -25,10 +30,19 @@ export function usePassportView(passport: Passport): LiveView {
     return () => clearInterval(timer);
   }, []);
   const wait = view.opensAt ? Math.max(0, Math.ceil((view.opensAt - now) / 1000) + BLOCK_LAG) : 0;
+  const unexplained = view.screen !== "withdrawn" && view.revoked && view.opensAt === undefined;
+  const [waitedLong, setWaitedLong] = useState(false);
+  useEffect(() => {
+    if (!unexplained) return;
+    const timer = setTimeout(() => setWaitedLong(true), 60_000);
+    return () => clearTimeout(timer);
+  }, [unexplained]);
   const out = own.find((e) => e.type === "withdrawn")?.attributes;
   return {
     ...view,
     wait,
+    feedDown: history.down || (history.feed?.unreachable.length ?? 0) > 0,
+    waitedLong,
     withdrawn: out && { budget: out["budget"]!, bond: out["bond"]! },
   };
 }

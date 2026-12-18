@@ -75,6 +75,8 @@ if (!llm.configured) console.warn("no model key is set: paid calls will be refus
 else console.log(`model calls go to ${env.ANTHROPIC_BASE_URL || "https://api.anthropic.com"}`);
 
 const port = Number(env.API_PORT || 8788);
+// Only this machine can connect unless HOST says otherwise; a reverse proxy fronts it in public.
+const host = env.HOST || "127.0.0.1";
 createDemoApi({
   client,
   chainId,
@@ -88,4 +90,4 @@ createDemoApi({
     resolve(data, "llm-spend.json"),
     Number(env.LLM_DAILY_CAP_USD || "1") * 1_000_000,
   ),
-}).listen(port, () => console.log(`demo APIs on http://localhost:${port}`));
+}).listen(port, host, () => console.log(`demo APIs on http://${host}:${port}`));

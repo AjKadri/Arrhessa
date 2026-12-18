@@ -26,4 +26,6 @@ const indexer = createIndexer({
 });
 indexer.start();
 const port = Number(env.INDEXER_PORT || 8789);
-indexer.server.listen(port, () => console.log(`indexer on http://localhost:${port}`));
+// Only this machine can connect unless HOST says otherwise; a reverse proxy fronts it in public.
+const host = env.HOST || "127.0.0.1";
+indexer.server.listen(port, host, () => console.log(`indexer on http://${host}:${port}`));

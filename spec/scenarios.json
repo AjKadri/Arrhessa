@@ -1,5 +1,5 @@
 {
-  "status": "DRAFT: expected outcomes follow policy defaults that are still pending sign-off.",
+  "status": "Signed off by both lanes. All 9 pass on the live contract (0.2.3).",
   "format": [
     "Names (ada, summarise, ...) stand for addresses; a runner substitutes real ones, and its own passport id for \"1\".",
     "A step is execute (sender, optional funds, msg) or advance_seconds. Runners sign each IOU with test_agent_private_key_hex and fill in $agent_pubkey.",

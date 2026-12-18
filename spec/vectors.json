@@ -1,6 +1,6 @@
 {
   "warning": "TEST KEYS ONLY. These private keys are public; never fund or reuse them.",
-  "status": "DRAFT",
+  "status": "Signed off by both lanes.",
   "format": "spec/iou.md",
   "cases": [
     {

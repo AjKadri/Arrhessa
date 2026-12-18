@@ -120,3 +120,20 @@ it("a rogue run the APIs could not serve leaves the passport usable and owing no
   // One served call is owed: 0.01 MEC, not the rogue run's amount on top.
   expect(ledger.entries()).toMatchObject([{ payee: "summarise", cumulative: "1000000" }]);
 });
+
+// Adding funds leaves the vault above what the daily cap still allows: 0.03 against 0.01 left.
+// The rogue run then overspends the day: 0.01 to each API, the second refused, repaid by the bond.
+it("a rogue run after adding funds overspends the daily cap instead", async () => {
+  const { call, rogue, settler, client, mock } = await playground();
+  for (const payee of ["summarise", "translate", "summarise", "translate"]) await call(payee);
+  await settler.flush();
+  mock.fund("ada", 2_000_000n);
+  await mock.as("ada").execute({ deposit: { passport_id: "1", target: "budget" } }, 2_000_000n);
+  expect((await rogue()).responses.map((r) => r.status)).toEqual([200, 200]);
+  await settler.flush();
+  expect(await client.passport("1")).toMatchObject({
+    strikes: 1,
+    budget_remaining: "2000000",
+    bond: "3000000",
+  });
+});

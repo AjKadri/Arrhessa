@@ -28,15 +28,16 @@ export interface RogueResult {
   responses: { payee: string; status: number; body: unknown }[];
 }
 
-/** The vault cannot be made short with the limits this passport has left. */
+/** The passport cannot be overspent with the limits this passport has left. */
 export class RogueImpossible extends Error {
   override name = "RogueImpossible";
 }
 
 /**
  * What a misbehaving agent does, for the demo. It signs one IOU for each of two payees that the
- * vault covers on its own but not together, and sends both at once. Each API checks only its own
- * IOU, so both serve the call. The contract settles the first and refuses the second: the owner
+ * vault and the daily cap cover on their own but not together, and sends both at once. Each API
+ * checks only its own IOU, so both serve the call. The contract settles the first and refuses the
+ * second: the owner
  * gets a strike and the bond repays the second API.
  *
  * It skips the vault check arrhessaFetch makes, and nothing else: the IOUs are real, signed
@@ -67,15 +68,16 @@ export async function rogueRun(options: RogueOptions): Promise<RogueResult> {
       const most = room < headroom ? room : headroom;
       return (most < free ? most : free) / price;
     };
-    // The fewest calls' worth that is short together: two of them are over what is left.
-    units = free / (2n * price) + 1n;
+    // The fewest calls' worth that is short together: two of them are over what is left, in the
+    // vault or in today's cap, whichever is less.
+    units = (free < headroom ? free : headroom) / (2n * price) + 1n;
     // Short means: each IOU fits on its own, both together do not.
     if (free <= 0n || headroom <= 0n) {
       throw new RogueImpossible("this passport has already spent its budget or its daily limit");
     }
     if (units > fits(first.payee) || units > fits(second.payee)) {
       throw new RogueImpossible(
-        "the vault is not short enough to overspend within this passport's other limits",
+        "what is left is too much to overspend within this passport's per-API allowances",
       );
     }
     const next = { ...current };

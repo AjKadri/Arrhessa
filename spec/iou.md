@@ -58,8 +58,6 @@ Two IOUs with valid signatures from the passport's agent key, with the same `(pa
 
 ## Disallowed action
 
-> **PROPOSED: needs Lane A sign-off**
-
 "Disallowed" means the payee is not on the passport's allowed list. The signed bytes carry no route or action. If per-route rules are wanted, an `action` field has to be added before this format is frozen.
 
 ## HTTP 402

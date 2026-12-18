@@ -10,6 +10,8 @@ const description =
   "Give your AI agent a spending passport: a budget, a bond and a revoke switch held on chain. APIs get paid per call; an agent that overspends is refused and its owner takes a strike.";
 
 export const metadata: Metadata = {
+  // Link previews need a full address for the image; without this it points at localhost.
+  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL || "https://arrhessa.ajkadri.dev"),
   title: "Arrhessa: let your agent spend, hold it to account",
   description,
   openGraph: {

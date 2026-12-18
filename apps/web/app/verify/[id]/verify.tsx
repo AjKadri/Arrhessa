@@ -5,6 +5,7 @@ import { ChainUnreachable, formatMec, type Passport } from "@arrhessa/core";
 import { SIMULATED } from "../../../lib/config.ts";
 import { contractClient } from "../../../lib/contract.ts";
 import { FeedList } from "../../../lib/feed.tsx";
+import { StateNote, usePassportView } from "../../../lib/state-note.tsx";
 
 // No key: anyone may read.
 const client = contractClient();
@@ -33,8 +34,13 @@ export function Verify({ id }: { id: string }) {
   }, [id]);
 
   if (!passport) return <p>{problem || "Loading…"}</p>;
+  return <Found passport={passport} problem={problem} />;
+}
+
+function Found({ passport, problem }: { passport: Passport; problem: string }) {
+  const view = usePassportView(passport);
   const rows: [string, string][] = [
-    ["Status", passport.status],
+    ["Status", view.screen],
     ["Budget left", `${formatMec(passport.budget_remaining)} MEC`],
     ["Bond", `${formatMec(passport.bond)} MEC`],
     ["Strikes against this owner", String(passport.strikes)],
@@ -53,6 +59,7 @@ export function Verify({ id }: { id: string }) {
             <strong>Simulated contract</strong> This passport and its MEC are not on chain.
           </p>
         )}
+        <StateNote view={view} owner={false} />
         <dl>
           {rows.map(([name, value]) => (
             <div key={name}>

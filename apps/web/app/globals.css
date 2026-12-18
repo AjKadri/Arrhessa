@@ -200,6 +200,36 @@ dd {
 .struck {
   color: var(--bad);
 }
+.status-withdrawn {
+  color: var(--muted);
+}
+.state p {
+  margin: 4px 0;
+}
+.app .state {
+  margin: 12px 0;
+}
+.countdown {
+  font-family: var(--font-mono), ui-monospace, monospace;
+  font-size: 1.5rem;
+}
+.spend p {
+  margin: 8px 0;
+}
+.bar {
+  height: 10px;
+  border-radius: 999px;
+  background: var(--line);
+  overflow: hidden;
+}
+.bar i {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+}
+.total strong {
+  font-size: 1.5rem;
+}
 .feed,
 .playground {
   list-style: none;

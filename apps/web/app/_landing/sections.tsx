@@ -1,3 +1,4 @@
+import { FeedList } from "../../lib/feed.tsx";
 import { Reveal } from "./reveal.tsx";
 import { Explorer, LiveTotals, TryIt } from "./interactive.tsx";
 
@@ -57,6 +58,8 @@ export function Proof() {
     <Reveal>
       <LiveTotals />
       <div className="lp-evidence">
+        <h3 className="lp-latest">Latest activity</h3>
+        <FeedList limit={5} />
         <p>
           Passports, settlements and strikes are read from the deployed contract on the ME testnet,{" "}
           <code className="mono">me1uhezck…sky58y2</code>. Paid calls are reported by the demo APIs

@@ -28,6 +28,9 @@ export function plainReason(raw: string): string {
   if (/did|me id/i.test(raw) && /not found|no active/i.test(raw)) {
     return "This address has no active ME ID yet.";
   }
+  if (/withdraw opens|grace period/i.test(raw)) {
+    return "Withdraw opens 10 minutes after revoking. Try again when the countdown ends.";
+  }
   if (/frozen/i.test(raw)) return "This ME ID is frozen after three strikes.";
   if (!raw) return "The chain did not accept it.";
   return `The chain said: ${raw.replace(/\s+/g, " ").slice(0, 160)}${raw.length > 160 ? "…" : ""}`;

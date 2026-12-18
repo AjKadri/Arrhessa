@@ -1,14 +1,13 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
-import { formatMec, parseMec, publicKeyOf, type ExecuteMsg, type Passport } from "@arrhessa/core";
+import { formatMec, parseMec, publicKeyOf, type Passport } from "@arrhessa/core";
 import { API_URL, SIMULATED } from "../../lib/config.ts";
 import { contractClient } from "../../lib/contract.ts";
 import { save } from "../../lib/db.ts";
-import { FeedList } from "../../lib/feed.tsx";
 import type { Wallet } from "../../lib/wallet.ts";
-import { Playground } from "./playground.tsx";
-import { TryCall, type Api } from "./try-call.tsx";
+import { PassportCard, type Send } from "./passport-card.tsx";
+import type { Api } from "./try-call.tsx";
 import { TxStatus, type TxState } from "./tx-status.tsx";
 
 const toBase64 = (bytes: Uint8Array) => btoa(String.fromCharCode(...bytes));
@@ -17,7 +16,8 @@ export function Passports({ wallet, did }: { wallet: Wallet; did: string }) {
   const client = useMemo(() => contractClient(wallet.privateKey), [wallet]);
   const [passports, setPassports] = useState<Passport[]>();
   const [apis, setApis] = useState<Api[]>();
-  const [status, setStatus] = useState<TxState>();
+  // Shown beside what was clicked: a passport's id, or "new" for the create form.
+  const [status, setStatus] = useState<{ at: string; state: TxState }>();
   const [problem, setProblem] = useState("");
   const [busy, setBusy] = useState(false);
   // State updates too late to stop a double click; a ref does not.
@@ -45,42 +45,39 @@ export function Passports({ wallet, did }: { wallet: Wallet; did: string }) {
     return () => clearInterval(timer);
   }, [refresh]);
 
-  /** Sends once, then reads the contract to say whether it landed. */
-  async function send(
-    label: string,
-    msg: ExecuteMsg,
-    funds: bigint,
-    landed: (all: Passport[]) => boolean,
-  ) {
+  const send: Send = async (at, label, msg, funds, landed) => {
     if (inFlight.current) return;
     inFlight.current = true;
     setBusy(true);
-    setStatus({ phase: "pending", label, since: Date.now() });
+    const show = (state: TxState) => setStatus({ at, state });
+    show({ phase: "pending", label, since: Date.now() });
     let failure = "";
+    let sent = false;
     let txHash: string | undefined;
     try {
       txHash = (await client.execute(msg, funds)).txHash;
+      sent = true;
     } catch (error) {
       failure = (error as Error).message;
     }
     try {
-      const done = landed(await refresh());
-      setStatus(
-        done
+      const all = await refresh();
+      show(
+        sent || landed(all)
           ? { phase: "confirmed", label, txHash }
           : {
               phase: "failed",
               label,
               reason: failure,
-              retry: () => void send(label, msg, funds, landed),
+              retry: () => void send(at, label, msg, funds, landed),
             },
       );
     } catch {
-      setStatus({ phase: "unsure", label, reason: failure });
+      show({ phase: "unsure", label, reason: failure });
     }
     inFlight.current = false;
     setBusy(false);
-  }
+  };
 
   async function create(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -102,6 +99,7 @@ export function Passports({ wallet, did }: { wallet: Wallet; did: string }) {
       const pubkey = toBase64(publicKeyOf(key));
       await save(`agent-key ${pubkey}`, key);
       await send(
+        "new",
         "Create passport",
         {
           create_passport: {
@@ -117,96 +115,37 @@ export function Passports({ wallet, did }: { wallet: Wallet; did: string }) {
         (all) => all.some((p) => p.agent_pubkey === pubkey),
       );
     } catch (error) {
-      setStatus({ phase: "invalid", reason: (error as Error).message });
+      setStatus({ at: "new", state: { phase: "invalid", reason: (error as Error).message } });
     }
   }
 
-  const find = (all: Passport[], id: string) => all.find((p) => p.passport_id === id)!;
-
   if (!passports) return <p>{problem || "Loading passports…"}</p>;
+  const at = (key: string) => (status?.at === key ? status.state : undefined);
   const frozen = passports.some((p) => p.status === "frozen");
   const usable = passports.some((p) => p.owner === wallet.address && p.status === "active");
 
   return (
     <>
       {problem && <p className="error">{problem}</p>}
-      {status && <TxStatus state={status} />}
-      {passports.map((p) => (
-        <section key={p.passport_id}>
-          <h2>
-            Passport {p.passport_id}: <span className={`status-${p.status}`}>{p.status}</span>
-          </h2>
-          {SIMULATED && (
-            <p>
-              <strong>Simulated contract</strong>
-            </p>
-          )}
-          <p>
-            Budget {formatMec(p.budget_remaining)} MEC · Bond {formatMec(p.bond)} MEC ·{" "}
-            <span className={p.strikes ? "struck" : undefined}>Strikes {p.strikes}</span>
-          </p>
-          <p>
-            Per call {formatMec(p.per_call_cap)} · Per day {formatMec(p.daily_cap)} · Spent today{" "}
-            {formatMec(p.spent_today)}
-          </p>
-          <p>
-            Agent key <code>{p.agent_pubkey}</code>
-          </p>
-          {p.owner !== wallet.address ? (
-            <p>
-              Owned by another wallet on your ME ID: <code>{p.owner}</code>
-            </p>
-          ) : (
-            <>
-              <button
-                className="quiet"
-                disabled={busy || p.status === "revoked"}
-                onClick={() =>
-                  send(
-                    "Revoke",
-                    { revoke: { passport_id: p.passport_id } },
-                    0n,
-                    (all) => find(all, p.passport_id).status !== "active",
-                  )
-                }
-              >
-                Revoke
-              </button>
-              <button
-                className="quiet"
-                disabled={
-                  busy || p.status === "active" || (p.budget_remaining === "0" && p.bond === "0")
-                }
-                onClick={() =>
-                  send("Withdraw", { withdraw: { passport_id: p.passport_id } }, 0n, (all) => {
-                    const now = find(all, p.passport_id);
-                    return now.budget_remaining === "0" && now.bond === "0";
-                  })
-                }
-              >
-                Withdraw
-              </button>
-              <p>Withdraw works 10 minutes after revoking, so APIs can collect what they earned.</p>
-              {p.status === "active" && apis && <TryCall passport={p} apis={apis} />}
-              {p.status === "active" && apis && <Playground passport={p} apis={apis} />}
-            </>
-          )}
-          <h3>Live feed</h3>
-          <FeedList passport={p.passport_id} limit={20} />
-          <p>
-            <a href={`/verify/${p.passport_id}`}>Public page for this passport</a>
-          </p>
-        </section>
-      ))}
-      {frozen && (
-        <section>
-          <h2>Your ME ID is frozen</h2>
-          <p>
-            It has three strikes, so it cannot open another passport. You can revoke this one and
-            withdraw what is left 10 minutes later.
-          </p>
-        </section>
-      )}
+      {/* A new passport takes the create form away, so its confirmation shows here. */}
+      {at("new") && (usable || frozen) && <TxStatus state={at("new")!} />}
+      {/* Newest first, so the one just made is not under the closed ones. */}
+      {[...passports]
+        .sort((a, b) => Number(b.passport_id) - Number(a.passport_id))
+        .map((p) => (
+          <PassportCard
+            key={p.passport_id}
+            passport={p}
+            mine={p.owner === wallet.address}
+            apis={apis}
+            busy={busy}
+            status={at(p.passport_id)}
+            send={send}
+            invalid={(reason) =>
+              setStatus({ at: p.passport_id, state: { phase: "invalid", reason } })
+            }
+          />
+        ))}
       {!usable && !frozen && (
         <section>
           <h2>Create a passport</h2>
@@ -249,6 +188,7 @@ export function Passports({ wallet, did }: { wallet: Wallet; did: string }) {
                 </fieldset>
               ))}
               <button disabled={busy}>Create passport</button>
+              {at("new") && <TxStatus state={at("new")!} />}
             </form>
           )}
         </section>

@@ -361,6 +361,13 @@ main.lp-main {
   color: var(--muted);
   font-size: 0.92rem;
 }
+.lp .lp-latest {
+  font-size: 1.35rem;
+}
+.lp-evidence .feed {
+  padding: 0;
+  margin-bottom: 32px;
+}
 .lp-evidence ul {
   padding-left: 1.1rem;
 }

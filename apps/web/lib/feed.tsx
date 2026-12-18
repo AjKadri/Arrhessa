@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { formatMec } from "@arrhessa/core";
 import { explorerTxUrl } from "@arrhessa/chain";
 import { DEMO_AGENT_DID, INDEXER_URL } from "./config.ts";
+import { dateTime } from "./passport-state.ts";
 
 interface Item {
   time: number;
@@ -134,7 +135,7 @@ export function FeedList({
                   </>
                 )}
                 <a href={`/verify/${item.passportId}`}>Passport {item.passportId}</a> ·{" "}
-                <time>{new Date(item.time).toLocaleTimeString()}</time>
+                <time dateTime={new Date(item.time).toISOString()}>{dateTime(item.time)}</time>
                 {item.source === "api" && " · reported by the API, settles in a batch"}
                 {item.simulated && item.source === "contract" && " · simulated, no transaction"}
                 {item.txHash && (

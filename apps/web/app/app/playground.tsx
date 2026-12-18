@@ -131,16 +131,16 @@ export function Playground({ passport, apis }: { passport: Passport; apis: Api[]
       <button disabled={busy} onClick={() => run(paidCalls)}>
         Run agent: 4 paid calls
       </button>
-      <p>
-        A rogue run is real: it puts a strike on your ME ID and takes from your bond. You have{" "}
-        {passport.strikes} of {rules.FREEZE_THRESHOLD} strikes.{" "}
+      <p className="warning">
+        <strong>Warning:</strong> a rogue run is real: it puts a strike on your ME ID and takes from
+        your bond. You have {passport.strikes} of {rules.FREEZE_THRESHOLD} strikes.{" "}
         {left === 1 ? (
           <strong>The next one freezes your ME ID, and it cannot be undone.</strong>
         ) : (
           "The third freezes your ME ID, and it cannot be undone."
         )}
       </p>
-      <button disabled={busy || allowed.length < 2} onClick={() => run(rogue)}>
+      <button className="danger" disabled={busy || allowed.length < 2} onClick={() => run(rogue)}>
         Run rogue agent
       </button>
       {lines.length > 0 && (

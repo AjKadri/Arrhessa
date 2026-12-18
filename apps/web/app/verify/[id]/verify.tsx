@@ -57,7 +57,17 @@ export function Verify({ id }: { id: string }) {
           {rows.map(([name, value]) => (
             <div key={name}>
               <dt>{name}</dt>
-              <dd>{value}</dd>
+              <dd
+                className={
+                  name === "Status"
+                    ? `status-${value}`
+                    : name.startsWith("Strikes") && passport.strikes
+                      ? "struck"
+                      : undefined
+                }
+              >
+                {value}
+              </dd>
             </div>
           ))}
         </dl>

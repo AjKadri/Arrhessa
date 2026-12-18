@@ -84,6 +84,7 @@ function PhraseScreen({ phrase, confirm }: { phrase: string; confirm: () => void
         )}
       </p>
       <button
+        className="quiet"
         onClick={() => {
           setShown(!shown);
           setSeen(true);
@@ -198,8 +199,12 @@ function Onboarding({ wallet }: { wallet: Wallet }) {
         {needsTopup && (
           <>
             <p>{topup}</p>
-            <button onClick={askTopup}>Retry top-up</button>
-            <button onClick={faucet}>Copy address and open the faucet</button>
+            <button className="quiet" onClick={askTopup}>
+              Retry top-up
+            </button>
+            <button className="quiet" onClick={faucet}>
+              Copy address and open the faucet
+            </button>
           </>
         )}
       </section>

@@ -134,7 +134,7 @@ export function Passports({ wallet, did }: { wallet: Wallet; did: string }) {
       {passports.map((p) => (
         <section key={p.passport_id}>
           <h2>
-            Passport {p.passport_id}: {p.status}
+            Passport {p.passport_id}: <span className={`status-${p.status}`}>{p.status}</span>
           </h2>
           {SIMULATED && (
             <p>
@@ -142,8 +142,8 @@ export function Passports({ wallet, did }: { wallet: Wallet; did: string }) {
             </p>
           )}
           <p>
-            Budget {formatMec(p.budget_remaining)} MEC · Bond {formatMec(p.bond)} MEC · Strikes{" "}
-            {p.strikes}
+            Budget {formatMec(p.budget_remaining)} MEC · Bond {formatMec(p.bond)} MEC ·{" "}
+            <span className={p.strikes ? "struck" : undefined}>Strikes {p.strikes}</span>
           </p>
           <p>
             Per call {formatMec(p.per_call_cap)} · Per day {formatMec(p.daily_cap)} · Spent today{" "}
@@ -159,6 +159,7 @@ export function Passports({ wallet, did }: { wallet: Wallet; did: string }) {
           ) : (
             <>
               <button
+                className="quiet"
                 disabled={busy || p.status === "revoked"}
                 onClick={() =>
                   send(
@@ -172,6 +173,7 @@ export function Passports({ wallet, did }: { wallet: Wallet; did: string }) {
                 Revoke
               </button>
               <button
+                className="quiet"
                 disabled={
                   busy || p.status === "active" || (p.budget_remaining === "0" && p.bond === "0")
                 }

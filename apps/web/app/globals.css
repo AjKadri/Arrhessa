@@ -1,84 +1,62 @@
+/* One look for the landing page and the product pages. */
 :root {
-  color-scheme: light dark;
-  font-family: system-ui, sans-serif;
-  line-height: 1.5;
+  --bg: #0e0d0c;
+  --surface: #171513;
+  --line: #2c2925;
+  --text: #f2efea;
+  --muted: #bab4aa;
+  --accent: #a78bfa;
+  --ok: #4ade80;
+  --bad: #f87171;
+  --ease: cubic-bezier(0.16, 1, 0.3, 1);
+  color-scheme: dark;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-sans), system-ui, sans-serif;
+  line-height: 1.6;
 }
 body {
   margin: 0;
+  overflow-wrap: anywhere;
 }
-main {
-  max-width: 40rem;
-  margin: 0 auto;
-  padding: 1rem;
-}
-.simulated {
-  position: sticky;
-  top: 0;
-  margin: 0;
-  padding: 0.5rem 1rem;
-  background: #ffd54a;
-  color: #111;
-}
-section {
-  border: 1px solid #8886;
-  border-radius: 8px;
-  padding: 1rem;
-  margin-bottom: 1rem;
+a {
+  color: var(--accent);
 }
 code {
+  font-family: var(--font-mono), ui-monospace, monospace;
   overflow-wrap: anywhere;
+}
+a:focus-visible,
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+summary:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
 }
 label {
   display: block;
   margin: 0.5rem 0;
-}
-select,
-input:not([type="checkbox"]) {
-  display: block;
-  width: 100%;
-  box-sizing: border-box;
-  font: inherit;
-  padding: 0.35rem;
-}
-button {
-  font: inherit;
-  padding: 0.4rem 0.9rem;
-  margin-right: 0.5rem;
-}
-.error {
-  color: #c0392b;
-}
-body {
-  overflow-wrap: anywhere;
-}
-.feed {
-  list-style: none;
-  padding: 0;
-}
-.feed li {
-  padding: 0.5rem 0;
-  border-top: 1px solid #8884;
-}
-.feed small {
-  display: block;
-  opacity: 0.75;
 }
 dl div {
   padding: 0.25rem 0;
 }
 dt {
   font-size: 0.85rem;
-  opacity: 0.75;
+  color: var(--muted);
 }
 dd {
   margin: 0;
+}
+.error {
+  color: var(--bad);
 }
 .spinner {
   display: inline-block;
   width: 0.8em;
   height: 0.8em;
-  border: 2px solid #8886;
-  border-top-color: currentColor;
+  border: 2px solid var(--line);
+  border-top-color: var(--accent);
   border-radius: 50%;
   animation: spin 0.9s linear infinite;
   vertical-align: -0.1em;
@@ -92,4 +70,154 @@ dd {
   .spinner {
     animation: none;
   }
+}
+
+/* Product pages: /app and /verify/:id. */
+.app {
+  min-height: 100vh;
+}
+.app-nav {
+  display: flex;
+  align-items: center;
+  max-width: 1240px;
+  margin: 0 auto;
+  padding: 14px 24px;
+}
+.app-logo {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  text-decoration: none;
+}
+.app-logo svg {
+  color: var(--accent);
+}
+.app main {
+  max-width: 44rem;
+  margin: 0 auto;
+  padding: 8px 16px 64px;
+}
+.simulated {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  margin: 0;
+  padding: 0.5rem 1rem;
+  background: #ffd54a;
+  color: #111;
+}
+.app section {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  box-shadow: 0 30px 80px -40px #a78bfa33;
+  padding: 20px 24px;
+  margin-bottom: 20px;
+}
+.app h1,
+.app h2,
+.app h3 {
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+  margin: 0.4em 0 0.6em;
+}
+.app h1 {
+  font-size: clamp(2rem, 6vw, 2.75rem);
+}
+.app h3 {
+  margin-top: 1.6em;
+}
+.app fieldset {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  margin: 12px 0;
+}
+.app select,
+.app input:not([type="checkbox"]) {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  font: inherit;
+  color: var(--text);
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 0.5rem 0.7rem;
+}
+.app input[type="checkbox"] {
+  accent-color: var(--accent);
+}
+.app button {
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  padding: 10px 22px;
+  margin: 4px 8px 4px 0;
+  border: 1px solid var(--accent);
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--bg);
+  transition: transform 0.2s var(--ease);
+}
+.app button:hover:enabled {
+  transform: translateY(-2px);
+}
+.app button.quiet {
+  background: transparent;
+  border-color: var(--line);
+  color: var(--text);
+}
+/* The rogue run: an outline in red, so it never looks like the ordinary button. */
+.app button.danger {
+  background: transparent;
+  border: 2px dashed var(--bad);
+  color: var(--bad);
+}
+.app button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.warning {
+  border: 1px solid var(--bad);
+  border-left-width: 5px;
+  border-radius: 12px;
+  background: #f8717118;
+  padding: 12px 16px;
+  margin: 24px 0 8px;
+}
+.warning strong {
+  color: var(--bad);
+}
+.status-active {
+  color: var(--ok);
+}
+.status-revoked,
+.status-frozen,
+.struck {
+  color: var(--bad);
+}
+.feed,
+.playground {
+  list-style: none;
+  padding: 0;
+}
+.feed li,
+.playground li {
+  padding: 0.6rem 0;
+  border-top: 1px solid var(--line);
+}
+.feed li.bad > span {
+  color: var(--bad);
+  font-weight: 600;
+}
+.feed li.ok > span {
+  color: var(--ok);
+}
+.feed small {
+  display: block;
+  color: var(--muted);
 }

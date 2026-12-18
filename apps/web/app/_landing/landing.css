@@ -1,30 +1,7 @@
 .lp {
-  --bg: #0e0d0c;
-  --surface: #171513;
-  --line: #2c2925;
-  --text: #f2efea;
-  --muted: #bab4aa;
-  --accent: #2dd4bf;
-  --ok: #4ade80;
-  --bad: #f87171;
-  --ease: cubic-bezier(0.16, 1, 0.3, 1);
-  background: var(--bg);
-  color: var(--text);
-  font-family: var(--font-sans), system-ui, sans-serif;
   font-size: 1.0625rem;
-  line-height: 1.6;
   min-height: 100vh;
-  color-scheme: dark;
   overflow-x: clip;
-}
-/* The product pages style bare <section> as a card; the landing does not. */
-.lp section {
-  border: 0;
-  border-radius: 0;
-  margin: 0;
-}
-html:has(.lp) {
-  background: #0e0d0c;
 }
 .lp a {
   color: var(--accent);
@@ -135,7 +112,7 @@ main.lp-main {
 }
 .lp-card {
   padding: 24px;
-  box-shadow: 0 30px 80px -40px #2dd4bf33;
+  box-shadow: 0 30px 80px -40px #a78bfa33;
 }
 .lp-card-top {
   display: flex;
@@ -328,7 +305,7 @@ main.lp-main {
 }
 .lp-table .lp-us {
   color: var(--accent);
-  background: #2dd4bf10;
+  background: #a78bfa10;
 }
 .lp-note {
   font-size: 0.92rem;

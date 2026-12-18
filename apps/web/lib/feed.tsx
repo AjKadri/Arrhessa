@@ -61,6 +61,15 @@ const reasons: Record<string, string> = {
   frozen: "the passport was frozen",
 };
 
+/** Trouble reads red and money that arrived reads green. */
+const tones: Record<string, string> = {
+  refused: "bad",
+  strike: "bad",
+  slashed: "bad",
+  frozen: "bad",
+  settled: "ok",
+};
+
 function describe({ type, attributes: a }: Item): string {
   const mec = (units = "0") => `${formatMec(units)} MEC`;
   const why = reasons[a.reason ?? ""] ?? a.reason;
@@ -116,7 +125,7 @@ export function FeedList({
       ) : (
         <ul className="feed">
           {feed.events.map((item, i) => (
-            <li key={`${item.source} ${item.time} ${i}`}>
+            <li key={`${item.source} ${item.time} ${i}`} className={tones[item.type]}>
               <span>{describe(item)}</span>
               <small>
                 {DEMO_AGENT_DID && item.ownerDid === DEMO_AGENT_DID && (

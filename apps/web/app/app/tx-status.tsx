@@ -69,7 +69,9 @@ export function TxStatus({ state }: { state: TxState }) {
       return (
         <p role="alert" className="error">
           {state.label} did not go through. {plainReason(state.reason)}{" "}
-          <button onClick={state.retry}>Retry</button>
+          <button className="quiet" onClick={state.retry}>
+            Retry
+          </button>
         </p>
       );
     case "invalid":

@@ -1,6 +1,6 @@
 /**
- * Every policy decision of the contract lives here. All are proposed defaults.
- * Nothing in this file is settled until Lane A signs off.
+ * Every policy decision of the contract lives here. Rules marked PENDING are proposed defaults
+ * that Lane A has not signed off. The rest are stated in spec/contract-api.json as signed off.
  */
 import type { RefusalReason } from "@arrhessa/core";
 
@@ -22,7 +22,7 @@ export const GRACE_SECONDS = 600;
 const graceOver = (since: number | undefined, now: number): boolean =>
   since !== undefined && now > since + GRACE_SECONDS;
 
-// PENDING Lane A sign-off: the owner may withdraw only after revoking, once the grace period of
+// The owner may withdraw only after revoking, once the grace period of
 // the revoke and of any freeze is over.
 export const canWithdraw = (
   revokedAt: number | undefined,
@@ -38,14 +38,14 @@ export const REPORTER_REWARD_PERCENT = 10n;
 
 const min = (a: bigint, b: bigint) => (a < b ? a : b);
 
-// PENDING Lane A sign-off: one settlement takes at most the payee's allowance from the bond,
+// One settlement takes at most the payee's allowance from the bond,
 // and never more than the bond left. The caller closes the IOU, so it cannot be slashed twice
 // and any shortfall is written off. Without the allowance limit, a stolen key could jump seq
 // and hand the whole bond to a listed payee in one IOU.
 export const slashAmount = (unpaid: bigint, bond: bigint, allowance: bigint): bigint =>
   min(min(unpaid, allowance), bond);
 
-// PENDING Lane A sign-off: once frozen the bond pays nothing more, not even in the grace period,
+// Once frozen the bond pays nothing more, not even in the grace period,
 // so a stolen key cannot keep draining it. The settlement that causes the freeze still slashes.
 export const bondPayable = (frozenAt: number | undefined): boolean => frozenAt === undefined;
 
@@ -88,7 +88,7 @@ export interface SettleOutcome {
   close: boolean;
 }
 
-// PENDING Lane A sign-off: what a settle does.
+// What a settle does.
 export function decideSettle(c: SettleContext): SettleOutcome {
   const rejected = { pay: 0n, slash: 0n, strike: false, close: false };
   if (graceOver(c.frozenAt, c.now)) return { ...rejected, refusal: "frozen" };

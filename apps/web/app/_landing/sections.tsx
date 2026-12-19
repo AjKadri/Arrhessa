@@ -81,7 +81,7 @@ export function Proof() {
           <li>
             The 9 spec scenarios pass on testnet:{" "}
             <a
-              href="https://github.com/AjKadri/Arrhessa/blob/lane-b/packages/chain/runs/scenarios-2026-12-17T11-36-25-955Z.json"
+              href="https://github.com/AjKadri/Arrhessa/blob/main/packages/chain/runs/scenarios-2026-12-17T11-36-25-955Z.json"
               target="_blank"
               rel="noopener"
             >

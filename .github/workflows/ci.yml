@@ -2,7 +2,7 @@ name: ci
 
 on:
   push:
-    branches: [lane-b]
+    branches: [main, lane-b]
 
 permissions:
   contents: read

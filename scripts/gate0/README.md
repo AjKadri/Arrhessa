@@ -59,7 +59,7 @@ npm run run-gate         # runs G0.1-G0.4, writes runs/gate0-<time>.json
 Exit code 0 is a pass, 1 a fail, 2 inconclusive (no ME ID on the wallet yet).
 
 Config comes from the repo root `.env` (`CHAIN_ID`, `RPC_URL`, `REST_URL`, `DENOM`,
-`BECH32_PREFIX`), falling back to the testnet endpoints in `AGENTS.md`. Denom and prefix are read
+`BECH32_PREFIX`), falling back to the built-in testnet endpoints. Denom and prefix are read
 from the chain when unset. `GAS_PRICE` defaults to `0.1<denom>`.
 
 ## Build notes

@@ -45,7 +45,7 @@ Only the owner address needs MEC and a testnet ME ID; the payees and the agent r
 this run. Set `MIN_KYC_LEVEL` before `deploy` if the contract should refuse ME IDs below a KYC
 level (default: any active ME ID).
 
-Config comes from the repo root `.env`, falling back to the testnet endpoints in `AGENTS.md`, as
+Config comes from the repo root `.env`, falling back to the built-in testnet endpoints, as
 in Gate 0. Besides the names in `.env.example`, these scripts read:
 
 | Variable | What it does |

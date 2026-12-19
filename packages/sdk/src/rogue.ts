@@ -20,7 +20,14 @@ export interface RogueOptions {
   /** The two APIs, both on the passport's allowed list. */
   calls: [RogueCall, RogueCall];
   fetch?: typeof fetch;
+  /** Told as each thing happens, so a page can show the run's progress. */
+  onStep?: (step: RogueStep) => void;
 }
+
+export type RogueStep =
+  | { type: "signed" }
+  /** An API's HTTP status, or 0 if it could not be reached. */
+  | { type: "answered"; payee: string; status: number };
 
 export interface RogueResult {
   /** How many calls' worth each API was owed. */
@@ -88,6 +95,7 @@ export async function rogueRun(options: RogueOptions): Promise<RogueResult> {
     return next;
   });
 
+  options.onStep?.({ type: "signed" });
   const pay = async ({ url, payee, body }: RogueCall) => {
     const mine = state[payee]!;
     const fields = {
@@ -105,7 +113,11 @@ export async function rogueRun(options: RogueOptions): Promise<RogueResult> {
         "x-iou": encodeIouHeader({ ...fields, ...sign(fields, agentKey) }),
       },
       body: JSON.stringify(body),
+    }).catch((error: Error) => {
+      options.onStep?.({ type: "answered", payee, status: 0 });
+      throw error;
     });
+    options.onStep?.({ type: "answered", payee, status: response.status });
     await releaseIfNotServed(response, store, key, {
       payee,
       seq: mine.seq,

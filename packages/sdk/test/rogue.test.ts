@@ -1,6 +1,6 @@
 import { decodeIouHeader, type ContractClient, type Passport } from "@arrhessa/core";
 import { describe, expect, it } from "vitest";
-import { memoryStore, rogueRun, RogueImpossible } from "../src/index.ts";
+import { memoryStore, rogueRun, RogueImpossible, type RogueStep } from "../src/index.ts";
 
 const key = new Uint8Array(32).fill(7);
 const chain = { chainId: "test-1", contract: "me1contract" };
@@ -40,10 +40,15 @@ function client(overrides: Partial<Passport> = {}): ContractClient {
   };
 }
 
-const run = (c: ContractClient, store = memoryStore()) => {
+const run = (
+  c: ContractClient,
+  store = memoryStore(),
+  extra: { onStep?: (step: RogueStep) => void; fail?: string } = {},
+) => {
   const seen: { url: string; iou: ReturnType<typeof decodeIouHeader> }[] = [];
   const send = (async (url: string, init: RequestInit) => {
     seen.push({ url, iou: decodeIouHeader(new Headers(init.headers).get("x-iou")!) });
+    if (url === extra.fail) throw new Error("offline");
     return Response.json({ result: "ok" });
   }) as typeof fetch;
   return {
@@ -60,6 +65,7 @@ const run = (c: ContractClient, store = memoryStore()) => {
         { url: "http://api/b", payee: "b", body: {} },
       ],
       fetch: send,
+      ...(extra.onStep && { onStep: extra.onStep }),
     }),
   };
 };
@@ -97,5 +103,24 @@ describe("rogueRun", () => {
   it("says so when the passport has nothing left to overspend", async () => {
     const spent = client({ budget_remaining: "0" });
     await expect(run(spent).done).rejects.toThrow("already spent its budget or its daily limit");
+  });
+
+  it("reports each step as it really happens: signed, then each API's answer", async () => {
+    const steps: string[] = [];
+    await run(client(), memoryStore(), {
+      onStep: (s) => steps.push(s.type === "signed" ? "signed" : `${s.payee} ${s.status}`),
+    }).done;
+    expect(steps[0]).toBe("signed");
+    expect(steps.slice(1).sort()).toEqual(["a 200", "b 200"]);
+  });
+
+  it("reports an API it could not reach as status 0", async () => {
+    const steps: string[] = [];
+    const { done } = run(client(), memoryStore(), {
+      fail: "http://api/b",
+      onStep: (s) => s.type === "answered" && steps.push(`${s.payee} ${s.status}`),
+    });
+    await expect(done).rejects.toThrow("offline");
+    expect(steps.sort()).toEqual(["a 200", "b 0"]);
   });
 });

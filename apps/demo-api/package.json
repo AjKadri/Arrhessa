@@ -1,0 +1,23 @@
+{
+  "name": "@arrhessa/demo-api",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": "./src/index.ts",
+  "scripts": {
+    "check:b3": "cd ../.. && vitest run apps/demo-api/test/b3.test.ts --reporter=verbose",
+    "start": "node --env-file-if-exists=../../.env src/main.ts"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.19.0",
+    "@arrhessa/chain": "workspace:*",
+    "@arrhessa/core": "workspace:*",
+    "@arrhessa/middleware": "workspace:*",
+    "express": "^5.3.0"
+  },
+  "devDependencies": {
+    "@arrhessa/mock": "workspace:*",
+    "@arrhessa/sdk": "workspace:*",
+    "@types/express": "^5.0.6"
+  }
+}

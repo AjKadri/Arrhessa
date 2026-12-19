@@ -1,0 +1,739 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Arrhessa passport contract API (DRAFT)",
+  "$comment": "DRAFT: the whole file needs sign-off from both lanes.",
+  "$defs": {
+    "Uint64": {
+      "type": "string",
+      "pattern": "^(0|[1-9][0-9]{0,19})$",
+      "description": "u64 as a decimal string"
+    },
+    "Uint128": {
+      "type": "string",
+      "pattern": "^(0|[1-9][0-9]{0,38})$",
+      "description": "u128 as a decimal string; amounts are in base units"
+    },
+    "Addr": {
+      "type": "string",
+      "description": "bech32 address"
+    },
+    "Pubkey": {
+      "type": "string",
+      "contentEncoding": "base64",
+      "description": "33-byte compressed secp256k1 key"
+    },
+    "Signature": {
+      "type": "string",
+      "contentEncoding": "base64",
+      "description": "64-byte compact low-S signature"
+    },
+    "Status": {
+      "enum": [
+        "active",
+        "revoked",
+        "frozen"
+      ]
+    },
+    "RefusalReason": {
+      "enum": [
+        "over_per_call_cap",
+        "over_daily_cap",
+        "insufficient_budget",
+        "payee_not_allowed",
+        "revoked",
+        "frozen"
+      ]
+    },
+    "SignedIou": {
+      "type": "object",
+      "properties": {
+        "passport_id": {
+          "$ref": "#/$defs/Uint64"
+        },
+        "payee": {
+          "$ref": "#/$defs/Addr"
+        },
+        "cumulative_amount": {
+          "$ref": "#/$defs/Uint128"
+        },
+        "seq": {
+          "$ref": "#/$defs/Uint64"
+        },
+        "signature": {
+          "$ref": "#/$defs/Signature"
+        }
+      },
+      "required": [
+        "passport_id",
+        "payee",
+        "cumulative_amount",
+        "seq",
+        "signature"
+      ],
+      "additionalProperties": false
+    },
+    "ExecuteMsg": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "create_passport": {
+              "type": "object",
+              "properties": {
+                "agent_pubkey": {
+                  "$ref": "#/$defs/Pubkey"
+                },
+                "budget": {
+                  "$ref": "#/$defs/Uint128"
+                },
+                "bond": {
+                  "$ref": "#/$defs/Uint128"
+                },
+                "per_call_cap": {
+                  "$ref": "#/$defs/Uint128"
+                },
+                "daily_cap": {
+                  "$ref": "#/$defs/Uint128"
+                },
+                "allowed": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/$defs/PayeeAllowance"
+                  },
+                  "description": "One entry per payee."
+                }
+              },
+              "required": [
+                "agent_pubkey",
+                "budget",
+                "bond",
+                "per_call_cap",
+                "daily_cap",
+                "allowed"
+              ],
+              "additionalProperties": false,
+              "description": "Attached funds must equal budget + bond. The owner is the sender; the contract resolves the owner's DID."
+            }
+          },
+          "required": [
+            "create_passport"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "deposit": {
+              "type": "object",
+              "properties": {
+                "passport_id": {
+                  "$ref": "#/$defs/Uint64"
+                },
+                "target": {
+                  "enum": [
+                    "budget",
+                    "bond"
+                  ]
+                }
+              },
+              "required": [
+                "passport_id",
+                "target"
+              ],
+              "additionalProperties": false,
+              "description": "Adds the attached funds."
+            }
+          },
+          "required": [
+            "deposit"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "set_caps": {
+              "type": "object",
+              "properties": {
+                "passport_id": {
+                  "$ref": "#/$defs/Uint64"
+                },
+                "per_call_cap": {
+                  "$ref": "#/$defs/Uint128"
+                },
+                "daily_cap": {
+                  "$ref": "#/$defs/Uint128"
+                }
+              },
+              "required": [
+                "passport_id",
+                "per_call_cap",
+                "daily_cap"
+              ],
+              "additionalProperties": false,
+              "description": "Owner only."
+            }
+          },
+          "required": [
+            "set_caps"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "set_allowed": {
+              "type": "object",
+              "properties": {
+                "passport_id": {
+                  "$ref": "#/$defs/Uint64"
+                },
+                "allowed": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/$defs/PayeeAllowance"
+                  },
+                  "description": "One entry per payee."
+                }
+              },
+              "required": [
+                "passport_id",
+                "allowed"
+              ],
+              "additionalProperties": false,
+              "description": "Owner only. Replaces the list."
+            }
+          },
+          "required": [
+            "set_allowed"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "revoke": {
+              "type": "object",
+              "properties": {
+                "passport_id": {
+                  "$ref": "#/$defs/Uint64"
+                }
+              },
+              "required": [
+                "passport_id"
+              ],
+              "additionalProperties": false,
+              "description": "Owner only."
+            }
+          },
+          "required": [
+            "revoke"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "settle": {
+              "type": "object",
+              "properties": {
+                "iou": {
+                  "$ref": "#/$defs/SignedIou"
+                }
+              },
+              "required": [
+                "iou"
+              ],
+              "additionalProperties": false,
+              "description": "Anyone may submit; funds go to the payee. A violation does not error. Unlisted payee: `refused` and `strike`, nothing paid. Over the per-call cap: pays up to (seq - settled_seq) * per_call_cap and refuses the rest, with a `strike`. Over the daily cap or the budget: nothing from the budget, `strike`, and that amount is slashed from the bond. Each closes the IOU. One settlement slashes at most the payee's allowance from the bond (an unlisted payee's is zero). Once the owner's DID is frozen, nothing more is paid from the bond, including during the grace period; the settlement that causes the freeze still slashes. Once the DID is frozen, a violation is still refused and still closes the IOU, but records no strike: the count stays at the strike that froze it."
+            }
+          },
+          "required": [
+            "settle"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "report_equivocation": {
+              "type": "object",
+              "properties": {
+                "first": {
+                  "$ref": "#/$defs/SignedIou"
+                },
+                "second": {
+                  "$ref": "#/$defs/SignedIou"
+                }
+              },
+              "required": [
+                "first",
+                "second"
+              ],
+              "additionalProperties": false,
+              "description": "Anyone may submit. The payee is paid from the bond at most its allowance. Once the owner's DID is frozen, neither the payee nor the reporter is paid from the bond."
+            }
+          },
+          "required": [
+            "report_equivocation"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "withdraw": {
+              "type": "object",
+              "properties": {
+                "passport_id": {
+                  "$ref": "#/$defs/Uint64"
+                }
+              },
+              "required": [
+                "passport_id"
+              ],
+              "additionalProperties": false,
+              "description": "Owner only, once more than 10 minutes have passed since revoke (and since a freeze, if any). Returns the remaining budget and bond."
+            }
+          },
+          "required": [
+            "withdraw"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "QueryMsg": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "verify": {
+              "type": "object",
+              "properties": {
+                "passport_id": {
+                  "$ref": "#/$defs/Uint64"
+                },
+                "payee": {
+                  "$ref": "#/$defs/Addr"
+                }
+              },
+              "required": [
+                "passport_id",
+                "payee"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "verify"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "passport": {
+              "type": "object",
+              "properties": {
+                "passport_id": {
+                  "$ref": "#/$defs/Uint64"
+                }
+              },
+              "required": [
+                "passport_id"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "passport"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "passport_by_did": {
+              "type": "object",
+              "properties": {
+                "did": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "did"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "passport_by_did"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "Passport": {
+      "type": "object",
+      "properties": {
+        "passport_id": {
+          "$ref": "#/$defs/Uint64"
+        },
+        "owner": {
+          "$ref": "#/$defs/Addr"
+        },
+        "owner_did": {
+          "type": "string"
+        },
+        "kyc_level": {
+          "type": "string"
+        },
+        "agent_pubkey": {
+          "$ref": "#/$defs/Pubkey"
+        },
+        "status": {
+          "$ref": "#/$defs/Status"
+        },
+        "budget_remaining": {
+          "$ref": "#/$defs/Uint128"
+        },
+        "bond": {
+          "$ref": "#/$defs/Uint128"
+        },
+        "per_call_cap": {
+          "$ref": "#/$defs/Uint128"
+        },
+        "daily_cap": {
+          "$ref": "#/$defs/Uint128"
+        },
+        "spent_today": {
+          "$ref": "#/$defs/Uint128"
+        },
+        "allowed": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/PayeeAllowance"
+          },
+          "description": "One entry per payee."
+        },
+        "strikes": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "passport_id",
+        "owner",
+        "owner_did",
+        "kyc_level",
+        "agent_pubkey",
+        "status",
+        "budget_remaining",
+        "bond",
+        "per_call_cap",
+        "daily_cap",
+        "spent_today",
+        "allowed",
+        "strikes"
+      ],
+      "additionalProperties": false
+    },
+    "VerifyResponse": {
+      "type": "object",
+      "properties": {
+        "passport": {
+          "$ref": "#/$defs/Passport"
+        },
+        "payee_allowed": {
+          "type": "boolean"
+        },
+        "settled_cumulative": {
+          "$ref": "#/$defs/Uint128"
+        },
+        "settled_seq": {
+          "$ref": "#/$defs/Uint64"
+        },
+        "payee_allowance": {
+          "$ref": "#/$defs/Uint128"
+        }
+      },
+      "required": [
+        "passport",
+        "payee_allowed",
+        "settled_cumulative",
+        "settled_seq",
+        "payee_allowance"
+      ],
+      "additionalProperties": false
+    },
+    "PassportResponse": {
+      "$ref": "#/$defs/Passport"
+    },
+    "PassportByDidResponse": {
+      "type": "object",
+      "properties": {
+        "did": {
+          "type": "string"
+        },
+        "strikes": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "passports": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Passport"
+          }
+        }
+      },
+      "required": [
+        "did",
+        "strikes",
+        "passports"
+      ],
+      "additionalProperties": false
+    },
+    "Events": {
+      "type": "object",
+      "properties": {
+        "settled": {
+          "type": "object",
+          "properties": {
+            "passport_id": {
+              "type": "string"
+            },
+            "payee": {
+              "type": "string"
+            },
+            "seq": {
+              "type": "string"
+            },
+            "cumulative_amount": {
+              "type": "string"
+            },
+            "paid": {
+              "type": "string"
+            },
+            "budget_remaining": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "passport_id",
+            "payee",
+            "seq",
+            "cumulative_amount",
+            "paid",
+            "budget_remaining"
+          ],
+          "additionalProperties": false,
+          "description": "A settlement paid the payee. Emitted by the contract as `wasm-settled`."
+        },
+        "refused": {
+          "type": "object",
+          "properties": {
+            "passport_id": {
+              "type": "string"
+            },
+            "payee": {
+              "type": "string"
+            },
+            "seq": {
+              "type": "string"
+            },
+            "cumulative_amount": {
+              "type": "string"
+            },
+            "reason": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "passport_id",
+            "payee",
+            "seq",
+            "cumulative_amount",
+            "reason"
+          ],
+          "additionalProperties": false,
+          "description": "A settlement broke a rule. `reason` is a RefusalReason. Emitted by the contract as `wasm-refused`."
+        },
+        "strike": {
+          "type": "object",
+          "properties": {
+            "passport_id": {
+              "type": "string"
+            },
+            "owner_did": {
+              "type": "string"
+            },
+            "reason": {
+              "type": "string"
+            },
+            "strikes": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "passport_id",
+            "owner_did",
+            "reason",
+            "strikes"
+          ],
+          "additionalProperties": false,
+          "description": "A strike was recorded against the owner's DID. `reason` is a RefusalReason or `equivocation`. Not emitted once the DID is frozen, so `strikes` never goes past the freeze threshold. Emitted by the contract as `wasm-strike`."
+        },
+        "slashed": {
+          "type": "object",
+          "properties": {
+            "passport_id": {
+              "type": "string"
+            },
+            "owner_did": {
+              "type": "string"
+            },
+            "payee": {
+              "type": "string"
+            },
+            "amount": {
+              "type": "string"
+            },
+            "bond_remaining": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "passport_id",
+            "owner_did",
+            "payee",
+            "amount",
+            "bond_remaining"
+          ],
+          "additionalProperties": false,
+          "description": "Bond paid to `payee`: the unpaid payee, or the reporter of an equivocation. Emitted by the contract as `wasm-slashed`."
+        },
+        "frozen": {
+          "type": "object",
+          "properties": {
+            "passport_id": {
+              "type": "string"
+            },
+            "owner_did": {
+              "type": "string"
+            },
+            "strikes": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "passport_id",
+            "owner_did",
+            "strikes"
+          ],
+          "additionalProperties": false,
+          "description": "A passport was frozen because of strikes. Emitted by the contract as `wasm-frozen`."
+        },
+        "passport_created": {
+          "type": "object",
+          "properties": {
+            "passport_id": {
+              "type": "string"
+            },
+            "owner": {
+              "type": "string"
+            },
+            "owner_did": {
+              "type": "string"
+            },
+            "kyc_level": {
+              "type": "string"
+            },
+            "budget": {
+              "type": "string"
+            },
+            "bond": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "passport_id",
+            "owner",
+            "owner_did",
+            "kyc_level",
+            "budget",
+            "bond"
+          ],
+          "additionalProperties": false,
+          "description": "A passport was opened. kyc_level is the owner's ME ID KYC level as a number. Emitted by the contract as `wasm-passport_created` from version 0.2.0. The `wasm` event with action=create_passport still carries passport_id, owner and owner_did, so read one of the two, not both."
+        },
+        "revoked": {
+          "type": "object",
+          "properties": {
+            "passport_id": {
+              "type": "string"
+            },
+            "owner": {
+              "type": "string"
+            },
+            "withdraw_after": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "passport_id",
+            "owner",
+            "withdraw_after"
+          ],
+          "additionalProperties": false,
+          "description": "The owner revoked a passport; withdraw_after is the unix time in seconds after which withdraw opens (the revoke's block time + 600). Emitted by the contract as `wasm-revoked` from version 0.2.0. The `wasm` event with action=revoke still carries passport_id and withdraw_after, so read one of the two, not both."
+        },
+        "withdrawn": {
+          "type": "object",
+          "properties": {
+            "passport_id": {
+              "type": "string"
+            },
+            "owner": {
+              "type": "string"
+            },
+            "budget": {
+              "type": "string"
+            },
+            "bond": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "passport_id",
+            "owner",
+            "budget",
+            "bond"
+          ],
+          "additionalProperties": false,
+          "description": "Budget and bond returned to the owner. Emitted by the contract as `wasm-withdrawn`."
+        }
+      },
+      "required": [],
+      "additionalProperties": false,
+      "description": "Attribute values are strings, as on chain."
+    },
+    "PayeeAllowance": {
+      "type": "object",
+      "properties": {
+        "payee": {
+          "$ref": "#/$defs/Addr"
+        },
+        "allowance": {
+          "$ref": "#/$defs/Uint128"
+        }
+      },
+      "required": [
+        "payee",
+        "allowance"
+      ],
+      "additionalProperties": false,
+      "description": "allowance: the most unsettled credit this payee should extend. Not reserved from the budget."
+    }
+  }
+}

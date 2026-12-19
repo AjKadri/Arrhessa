@@ -31,3 +31,10 @@ DESIGN-LANDING.md
 .DS_Store
 .vscode/
 .idea/
+
+# Local state of services
+.data/
+next-env.d.ts
+docs/evidence/*.mp4
+DESIGN-LANDING.md
+SLICES.md

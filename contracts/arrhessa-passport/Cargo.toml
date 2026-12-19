@@ -1,0 +1,43 @@
+[package]
+name = "arrhessa-passport"
+version = "0.2.3"
+edition = "2021"
+rust-version = "1.81"
+description = "Arrhessa passport: an owner with an ME ID gives an agent a budget, a bond, caps and a payee list (spec/contract-api.json)"
+license = "MIT"
+publish = false
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[features]
+library = []
+
+[profile.release]
+opt-level = "z"
+debug = false
+rpath = false
+lto = true
+debug-assertions = false
+codegen-units = 1
+panic = "abort"
+incremental = false
+overflow-checks = true
+
+[dependencies]
+arrhessa-iou = { path = "../arrhessa-iou" }
+cosmwasm-std = { version = "=1.5.8", features = ["stargate"] }
+cosmwasm-schema = "=1.5.8"
+cw-storage-plus = "=1.2.0"
+cw2 = "=1.1.2"
+schemars = "0.8.16"
+serde = { version = "1.0.197", default-features = false, features = ["derive"] }
+thiserror = "1.0.58"
+
+[dev-dependencies]
+cw-multi-test = "=0.20.1"
+anyhow = "1"
+serde_json = "1"
+k256 = { version = "0.13", features = ["ecdsa"] }
+sha2 = "0.10"
+hex = "0.4"

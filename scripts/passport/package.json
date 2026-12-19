@@ -1,0 +1,30 @@
+{
+  "name": "arrhessa-passport-scripts",
+  "private": true,
+  "type": "module",
+  "description": "Build, deploy and check the Arrhessa passport contract on ME testnet",
+  "scripts": {
+    "build": "node build.mjs",
+    "address": "node passport.mjs address",
+    "deploy": "node passport.mjs deploy",
+    "migrate": "node passport.mjs migrate",
+    "basics": "node passport.mjs basics",
+    "selftest": "node passport.mjs selftest",
+    "scenarios": "node passport.mjs scenarios",
+    "cleanup": "node passport.mjs cleanup"
+  },
+  "dependencies": {
+    "@cosmjs/crypto": "0.32.4",
+    "@cosmjs/encoding": "0.32.4",
+    "@cosmjs/cosmwasm-stargate": "0.32.4",
+    "@cosmjs/proto-signing": "0.32.4",
+    "@cosmjs/stargate": "0.32.4",
+    "cosmjs-types": "0.9.0"
+  },
+  "devDependencies": {
+    "binaryen": "116.0.0"
+  },
+  "engines": {
+    "node": ">=20.12"
+  }
+}

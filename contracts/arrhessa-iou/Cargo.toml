@@ -1,0 +1,16 @@
+[package]
+name = "arrhessa-iou"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.81"
+description = "Arrhessa IOU signed bytes, digest and signature check (spec/iou.md)"
+license = "MIT"
+publish = false
+
+[dependencies]
+sha2 = "0.10"
+
+[dev-dependencies]
+cosmwasm-crypto = "=1.5.8"
+serde_json = "1"
+hex = "0.4"

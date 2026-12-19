@@ -1,0 +1,119 @@
+{
+  "run": "passport basics",
+  "result": "PASS",
+  "chainId": "mechain_400-1",
+  "codeId": 185,
+  "contract": "me1uhezckzgw0n6yzqth4vej6rtamrq0ytw4r9ar7jnsykn6k300lmsky58y2",
+  "owner": "me1v3ycq8x7e8gu4gl763myqgqm0t7md6uhh59pmr",
+  "ownerDid": "2612116569891",
+  "passportId": "9",
+  "txs": {
+    "create_passport": "8BFCBBACEE11E720361C2521A6F9BBFC1DCC7A8464273D50B504F00E5E7D2D49",
+    "deposit_budget": "1D787C7DB0E7AFC298C023B580A28F4BA98C6CC50AB0E7B686DC1A10010F2408",
+    "deposit_bond": "FF2C64FA4F0B0F66E2E8AFF1C25B849890E0A6A0C1C5AF8B8F5E18FE0AA86260",
+    "set_caps": "525821889DDAB5D5C07AAE40E86E9EF1AAD3D3B402680FE68438E15157841496",
+    "set_allowed": "8276C304E24575751F9095665697E1A4A7FDBF13F8351ACCB1AC195F7A40351A",
+    "revoke": "8E92EA66EF4F230864FEDAA8F7D41EC00C760379F52C7392E6B1B671C0B554B7",
+    "withdraw": "00C2D5D06F84E5D35540E9F6EB7391160DEE29FF2144E0C721D1286D0B3ED513"
+  },
+  "checks": [
+    {
+      "id": "P1 create_passport: passport holds the owner's ME ID, funds and limits",
+      "ok": true,
+      "tx": "8BFCBBACEE11E720361C2521A6F9BBFC1DCC7A8464273D50B504F00E5E7D2D49",
+      "passport": {
+        "passport_id": "9",
+        "owner": "me1v3ycq8x7e8gu4gl763myqgqm0t7md6uhh59pmr",
+        "owner_did": "2612116569891",
+        "kyc_level": "2",
+        "agent_pubkey": "AtXuYIqVdcbwXSPRQf+WjRzbWG2DE4dhHzASVkNXp87V",
+        "status": "active",
+        "budget_remaining": "1000000",
+        "bond": "2000000",
+        "per_call_cap": "100000",
+        "daily_cap": "500000",
+        "spent_today": "0",
+        "allowed": [
+          {
+            "payee": "me1q82zrk77wzxhmrqpvjgqx4fm89jzq7hvatmh86",
+            "allowance": "300000"
+          },
+          {
+            "payee": "me1rk2q4j6s9rz909wmz39d2zpqkg8anllh8zzvru",
+            "allowance": "300000"
+          }
+        ],
+        "strikes": 0
+      },
+      "rest_me_id": {
+        "found": true,
+        "did": "2612116569891",
+        "active": true,
+        "kyc_level": 2
+      }
+    },
+    {
+      "id": "P2 passport_by_did: the owner's DID lists the passport",
+      "ok": true,
+      "strikes": 0,
+      "passports": [
+        "7",
+        "9"
+      ]
+    },
+    {
+      "id": "P3 deposit: budget and bond grow by the deposits",
+      "ok": true,
+      "txs": [
+        "1D787C7DB0E7AFC298C023B580A28F4BA98C6CC50AB0E7B686DC1A10010F2408",
+        "FF2C64FA4F0B0F66E2E8AFF1C25B849890E0A6A0C1C5AF8B8F5E18FE0AA86260"
+      ],
+      "budget_remaining": "1100000",
+      "bond": "2100000"
+    },
+    {
+      "id": "P4 set_caps: caps change, and a daily cap below the per-call cap is refused",
+      "ok": true,
+      "tx": "525821889DDAB5D5C07AAE40E86E9EF1AAD3D3B402680FE68438E15157841496",
+      "refused": "Query failed with (6): rpc error: code = Unknown desc = failed to execute message; message index: 0: daily_cap must be at least per_call_cap: execute wasm contract failed [CosmWasm/wasmd@v0.43.0/x/wasm/keeper/keeper.go:395] With gas wanted: '18446744073709551615' and gas used: '237642' : unknown req"
+    },
+    {
+      "id": "P5 set_allowed: list replaced; verify allows payee A only",
+      "ok": true,
+      "tx": "8276C304E24575751F9095665697E1A4A7FDBF13F8351ACCB1AC195F7A40351A",
+      "verify_a": {
+        "allowed": true,
+        "allowance": "250000"
+      },
+      "verify_b": {
+        "allowed": false
+      }
+    },
+    {
+      "id": "P6 revoke: status revoked; withdraw refused before revoke and during the grace period",
+      "ok": true,
+      "tx": "8E92EA66EF4F230864FEDAA8F7D41EC00C760379F52C7392E6B1B671C0B554B7",
+      "before_revoke": "Query failed with (6): rpc error: code = Unknown desc = failed to execute message; message index: 0: the passport is not revoked: execute wasm contract failed [CosmWasm/wasmd@v0.43.0/x/wasm/keeper/keeper.go:395] With gas wanted: '18446744073709551615' and gas used: '233957' : unknown request",
+      "in_grace": "Query failed with (6): rpc error: code = Unknown desc = failed to execute message; message index: 0: withdraw opens at 1797362958 (seconds since the epoch), after the grace period: execute wasm contract failed [CosmWasm/wasmd@v0.43.0/x/wasm/keeper/keeper.go:395] With gas wanted: '1844674407370955161"
+    },
+    {
+      "id": "P7 withdraw: remaining budget and bond go back to the owner",
+      "ok": true,
+      "tx": "00C2D5D06F84E5D35540E9F6EB7391160DEE29FF2144E0C721D1286D0B3ED513",
+      "event": {
+        "passport_id": "9",
+        "owner": "me1v3ycq8x7e8gu4gl763myqgqm0t7md6uhh59pmr",
+        "budget": "1100000",
+        "bond": "2100000"
+      },
+      "returned_to_owner": "3200000",
+      "expected": "3200000"
+    },
+    {
+      "id": "P8 withdraw twice: refused",
+      "ok": true,
+      "refused": "Query failed with (6): rpc error: code = Unknown desc = failed to execute message; message index: 0: already withdrawn: execute wasm contract failed [CosmWasm/wasmd@v0.43.0/x/wasm/keeper/keeper.go:395] With gas wanted: '18446744073709551615' and gas used: '233959' : unknown request"
+    }
+  ],
+  "finishedAt": "2026-12-15T19:29:42.599Z"
+}

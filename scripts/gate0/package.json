@@ -1,0 +1,24 @@
+{
+  "name": "arrhessa-gate0",
+  "private": true,
+  "type": "module",
+  "description": "Gate 0: can a CosmWasm contract on ME Hub read an owner's ME ID and KYC level?",
+  "scripts": {
+    "build": "node build.mjs",
+    "chain": "node gate0.mjs chain",
+    "address": "node gate0.mjs address",
+    "deploy": "node gate0.mjs deploy",
+    "run-gate": "node gate0.mjs run"
+  },
+  "dependencies": {
+    "@cosmjs/cosmwasm-stargate": "0.32.4",
+    "@cosmjs/proto-signing": "0.32.4",
+    "@cosmjs/stargate": "0.32.4"
+  },
+  "devDependencies": {
+    "binaryen": "116.0.0"
+  },
+  "engines": {
+    "node": ">=20.12"
+  }
+}

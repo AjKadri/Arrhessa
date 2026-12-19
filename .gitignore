@@ -22,6 +22,10 @@ artifacts/
 PLAN-LANE-B.md
 PLAN-LANE-A.md
 HANDOFF.md
+AGENTS.md
+CLAUDE.md
+SLICES.md
+DESIGN-LANDING.md
 
 # OS / editor
 .DS_Store

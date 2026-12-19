@@ -96,9 +96,9 @@ export function LivePassport() {
             </div>
           </dl>
           <div className="lp-iou">
-            <span>Signed by the agent so far</span>
+            <span>Signed by the agent in recent activity</span>
             <strong className="mono">{formatMec(BigInt(Math.round(counter)))} MEC</strong>
-            <small>{calls.length} paid calls in the live feed</small>
+            <small>{calls.length} paid calls among the latest 100 events</small>
           </div>
         </>
       ) : (

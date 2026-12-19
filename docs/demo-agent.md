@@ -25,5 +25,5 @@ day.
 | Settling those calls, gas from the settler wallet (about 24 transactions at 0.0004) | 0.01 |
 | Passport creation, top-up, revoke and withdraw gas, team wallet | under 0.002 |
 
-A week is about 1.7 MEC, of which about 1.5 MEC is spent on paid calls. Bonds and unspent vault
+A week is about 1.75 MEC, of which about 1.68 MEC is spent on paid calls. Bonds and unspent vault
 budget come back to the team wallet when a passport is revoked and withdrawn.

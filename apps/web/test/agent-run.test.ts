@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { rogueProgress, rogueStrike, slowMeId, type RogueState } from "../lib/agent-run.ts";
+import {
+  rogueBlocked,
+  rogueProgress,
+  rogueStrike,
+  slowMeId,
+  type RogueState,
+} from "../lib/agent-run.ts";
 
 const apis = [
   { payee: "s", name: "Summarise" },
@@ -109,5 +115,30 @@ describe("slowMeId", () => {
   it("starts at four minutes", () => {
     expect(slowMeId(239)).toBe(false);
     expect(slowMeId(240)).toBe(true);
+  });
+});
+
+describe("rogueBlocked", () => {
+  const passport = { budget_remaining: "5000000", daily_cap: "10000000", spent_today: "0" };
+  const blocked = (over: Partial<typeof passport>) =>
+    rogueBlocked({ ...passport, ...over }, 1_000_000n);
+
+  it("leaves the button while a call still fits both limits", () => {
+    expect(blocked({})).toBeUndefined();
+    expect(blocked({ spent_today: "9000000" })).toBeUndefined();
+  });
+
+  it("says when today's cap is used up", () => {
+    expect(blocked({ spent_today: "10000000" })).toBe(
+      "Today's limit is used up, so there's nothing left to overspend. Try again after 00:00 UTC, or open a new passport.",
+    );
+    expect(blocked({ spent_today: "9500000" })).toMatch(/^Today's limit/);
+  });
+
+  it("does not promise midnight will help an empty budget", () => {
+    const empty = blocked({ budget_remaining: "0", spent_today: "10000000" });
+    expect(empty).toBe(
+      "This passport's budget is used up, so there's nothing left to overspend. Add funds, or open a new passport.",
+    );
   });
 });

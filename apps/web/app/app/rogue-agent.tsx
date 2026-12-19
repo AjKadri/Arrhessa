@@ -7,7 +7,7 @@ import { rules } from "@arrhessa/mock";
 import { RogueImpossible, rogueRun } from "@arrhessa/sdk";
 import { API_URL } from "../../lib/config.ts";
 import { store } from "../../lib/agent-store.ts";
-import { rogueProgress, rogueStrike, type RogueState } from "../../lib/agent-run.ts";
+import { rogueBlocked, rogueProgress, rogueStrike, type RogueState } from "../../lib/agent-run.ts";
 import { contractClient, contractIds } from "../../lib/contract.ts";
 import { load, save } from "../../lib/db.ts";
 import type { LiveView } from "../../lib/state-note.tsx";
@@ -113,6 +113,11 @@ export function RogueAgent({
   const active = view.screen === "active";
   const left = rules.FREEZE_THRESHOLD - passport.strikes;
   const result = progress?.result;
+  // While a run is under way its own steps say what is happening.
+  const blocked =
+    !running && !done && allowed.length > 0
+      ? rogueBlocked(passport, BigInt(allowed[0]!.price))
+      : undefined;
   return (
     <>
       {active && done && (
@@ -125,7 +130,8 @@ export function RogueAgent({
           this one first, and the form for a new one appears.
         </p>
       )}
-      {active && !done && (
+      {active && blocked && <p className="warning">{blocked}</p>}
+      {active && !done && !blocked && (
         <>
           <p className="warning">
             <strong>Warning:</strong> a rogue run is real: it puts a strike on your ME ID and takes

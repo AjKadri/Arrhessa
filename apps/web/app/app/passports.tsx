@@ -5,6 +5,7 @@ import { formatMec, parseMec, publicKeyOf, type Passport } from "@arrhessa/core"
 import { API_URL, SIMULATED } from "../../lib/config.ts";
 import { contractClient } from "../../lib/contract.ts";
 import { save } from "../../lib/db.ts";
+import { DEFAULTS } from "../../lib/defaults.ts";
 import { txOutcome } from "../../lib/passport-state.ts";
 import type { Wallet } from "../../lib/wallet.ts";
 import { PassportCard, type Send } from "./passport-card.tsx";
@@ -163,10 +164,10 @@ export function Passports({ wallet, did }: { wallet: Wallet; did: string }) {
           ) : (
             <form onSubmit={create}>
               {[
-                ["budget", "Budget (MEC)", "0.05"],
-                ["bond", "Bond (MEC)", "0.04"],
-                ["per_call_cap", "Most per call (MEC)", "0.01"],
-                ["daily_cap", "Most per day (MEC)", "0.05"],
+                ["budget", "Budget (MEC)", DEFAULTS.budget],
+                ["bond", "Bond (MEC)", DEFAULTS.bond],
+                ["per_call_cap", "Most per call (MEC)", DEFAULTS.per_call_cap],
+                ["daily_cap", "Most per day (MEC)", DEFAULTS.daily_cap],
               ].map(([name, text, value]) => (
                 <label key={name}>
                   {text}
@@ -183,7 +184,7 @@ export function Passports({ wallet, did }: { wallet: Wallet; did: string }) {
                     Allowance: most unpaid credit (MEC)
                     <input
                       name={`allowance-${api.payee}`}
-                      defaultValue="0.04"
+                      defaultValue={DEFAULTS.allowance}
                       inputMode="decimal"
                       required
                     />

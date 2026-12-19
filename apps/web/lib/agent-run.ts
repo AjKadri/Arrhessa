@@ -137,6 +137,23 @@ export function rogueProgress(
   };
 }
 
+/**
+ * Why there is nothing left to overspend, if there is not. The budget comes first: waiting for
+ * midnight does not refill it.
+ */
+export function rogueBlocked(
+  passport: { budget_remaining: string; daily_cap: string; spent_today: string },
+  price: bigint,
+): string | undefined {
+  if (BigInt(passport.budget_remaining) < price) {
+    return "This passport's budget is used up, so there's nothing left to overspend. Add funds, or open a new passport.";
+  }
+  if (BigInt(passport.daily_cap) - BigInt(passport.spent_today) < price) {
+    return "Today's limit is used up, so there's nothing left to overspend. Try again after 00:00 UTC, or open a new passport.";
+  }
+  return undefined;
+}
+
 /** The latest strike number this passport's history shows, if it has ever been struck. */
 export function rogueStrike(events: RogueEvent[], passportId: string): number | undefined {
   const numbers = events

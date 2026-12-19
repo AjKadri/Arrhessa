@@ -30,7 +30,7 @@
   max-width: 1240px;
   margin: 0 auto;
   padding: 14px 24px;
-  background: linear-gradient(var(--bg) 60%, transparent);
+  background: linear-gradient(rgb(14 13 12 / 0.92) 60%, transparent);
 }
 .lp-logo {
   display: inline-flex;
@@ -495,5 +495,53 @@ main.lp-main {
   }
   .lp-lead {
     font-size: 1.125rem;
+  }
+}
+
+/* The background photo, and the tint that keeps text readable over it. */
+.lp-bg {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100lvh;
+  z-index: -1;
+  pointer-events: none;
+}
+.lp-bg img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 70% 0;
+}
+.lp-bg::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: rgb(14 13 12 / 0.45);
+}
+/* Below the hero there is more to read, so more tint, full width, with soft edges. */
+.lp section.lp-dense {
+  position: relative;
+}
+.lp section.lp-dense::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: 100vw;
+  transform: translateX(-50%);
+  background: linear-gradient(
+    transparent,
+    rgb(14 13 12 / 0.75) 80px,
+    rgb(14 13 12 / 0.75) calc(100% - 80px),
+    transparent
+  );
+}
+@media (max-width: 600px) {
+  .lp-bg::after {
+    background: rgb(14 13 12 / 0.68);
   }
 }

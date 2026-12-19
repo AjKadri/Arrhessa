@@ -1,4 +1,5 @@
 import { Reveal } from "./_landing/reveal.tsx";
+import { Background } from "./_landing/background.tsx";
 import { LivePassport } from "./_landing/hero.tsx";
 import { HeroNumbers } from "./_landing/interactive.tsx";
 import { Walkthrough } from "./_landing/walkthrough.tsx";
@@ -8,6 +9,7 @@ import "./_landing/landing.css";
 export default function Landing() {
   return (
     <div className="lp">
+      <Background />
       <header className="lp-nav">
         <a href="/" className="lp-logo">
           <svg viewBox="0 0 32 32" width="22" height="22" aria-hidden>
@@ -37,42 +39,42 @@ export default function Landing() {
           <LivePassport />
         </section>
 
-        <section className="lp-section lp-walk-section" id="how">
+        <section className="lp-section lp-walk-section lp-dense" id="how">
           <Reveal>
             <h2>One passport, start to finish</h2>
           </Reveal>
           <Walkthrough />
         </section>
 
-        <section className="lp-section">
+        <section className="lp-section lp-dense">
           <Reveal>
             <h2>What a passport adds</h2>
           </Reveal>
           <Comparison />
         </section>
 
-        <section className="lp-section">
+        <section className="lp-section lp-dense">
           <Reveal>
             <h2>See what your bond covers</h2>
           </Reveal>
           <TryItSection />
         </section>
 
-        <section className="lp-section">
+        <section className="lp-section lp-dense">
           <Reveal>
             <h2>Proof, not promises</h2>
           </Reveal>
           <Proof />
         </section>
 
-        <section className="lp-section">
+        <section className="lp-section lp-dense">
           <Reveal>
             <h2>Questions</h2>
           </Reveal>
           <Faq />
         </section>
 
-        <section className="lp-cta">
+        <section className="lp-cta lp-dense">
           <Reveal>
             <h2>Give your first agent a passport.</h2>
             <p className="lp-lead">It takes a wallet in your browser and a test ME ID.</p>

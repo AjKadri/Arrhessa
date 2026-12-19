@@ -143,3 +143,9 @@ It answers `402 Payment Required` with the price and who to pay.
 - Test ME IDs are free, so a strike follows a test identity, not yet a person.
 - The bond covers an API only up to the allowance the passport gives it.
 - Paid calls are reported by the API until they settle on chain.
+- Anyone can report equivocation (two amounts signed for one call), and the reporter reward goes to
+  whoever reports it, not necessarily the API that was harmed.
+- An owner who lowers a cap or removes an allowed API before that API has settled takes a strike,
+  and the API can lose up to its allowance.
+- The daily cap counts by the day of settlement: IOUs settled after midnight UTC count against the
+  new day.

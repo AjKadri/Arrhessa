@@ -101,6 +101,26 @@ main.lp-main {
   min-height: min(680px, 80vh);
   padding: 40px 0 56px;
 }
+.lp-numbers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 28px;
+  list-style: none;
+  margin: -12px 0 28px;
+  padding: 0;
+}
+.lp .lp-numbers a {
+  color: var(--muted);
+  text-decoration: none;
+}
+.lp .lp-numbers a:hover {
+  text-decoration: underline;
+}
+.lp .lp-numbers strong {
+  color: var(--text);
+  font-size: 1.4rem;
+  font-weight: 500;
+}
 .lp-section {
   padding: 88px 0;
 }

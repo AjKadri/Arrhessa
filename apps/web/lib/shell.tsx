@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { ChainNotice } from "./chain-notice.tsx";
 import { SIMULATED } from "./config.ts";
 
 /** The frame around the product pages: the simulation banner, the logo and a narrow column. */
@@ -19,7 +20,10 @@ export function ProductShell({ children }: { children: ReactNode }) {
           Arrhessa
         </a>
       </header>
-      <main>{children}</main>
+      <main>
+        <ChainNotice />
+        {children}
+      </main>
     </div>
   );
 }

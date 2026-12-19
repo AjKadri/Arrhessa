@@ -72,6 +72,16 @@ dd {
   }
 }
 
+.chain-notice {
+  border: 1px solid #ffd54a;
+  border-radius: 12px;
+  background: #ffd54a14;
+  padding: 10px 14px;
+  margin: 0 0 16px;
+  font-size: 0.95rem;
+  line-height: 1.5;
+}
+
 /* Product pages: /app and /verify/:id. */
 .app {
   min-height: 100vh;

@@ -14,13 +14,13 @@ agent. No special accounts, setup codes or routes.
 | --- | --- | --- |
 | Passport 6 created (budget 0.05 MEC, bond 0.04 MEC) | 12:39:03 | [`9E351304ED32…`](https://www.explorer-testnet.me/transactions/9E351304ED323EBFC26254B4623D43199785AD20A1F06EE24D565C378C4ED4D9) |
 | Six paid calls, each served as soon as the agent signed | 12:39:20 to 12:39:34 | none until settled |
-| Calls settled, 0.03 MEC paid to the APIs | 12:41:26 | [`1CD2C3C8F52C…`](https://www.explorer-testnet.me/transactions/1CD2C3C8F52CF0F700ABB3D4DB6244B8521BDC4E5286CF2EB3E2C8D66C66CB5C) |
+| Calls settled, 0.03 MEC paid to one API | 12:41:26 | [`1CD2C3C8F52C…`](https://www.explorer-testnet.me/transactions/1CD2C3C8F52CF0F700ABB3D4DB6244B8521BDC4E5286CF2EB3E2C8D66C66CB5C) |
 | Next settlement refused, strike recorded, API paid from the bond | 12:41:30 | [`C0FC9FDAA3DE…`](https://www.explorer-testnet.me/transactions/C0FC9FDAA3DEA741944328E8E7B30FDFB9921E4D3A97738CA9DABF69571C66FB) |
 
 **From passport creation to the slash: 2 minutes 27 seconds.** The owner is ME ID `2612152090473`.
 
 In plain words: the agent spent past its daily limit, so the contract refused the payment, recorded
-a strike against the owner's ME ID, and the API was paid 0.03 MEC from the bond. The public page
+a strike against the owner's ME ID, and the other API was paid 0.03 MEC from the bond. The public page
 for the passport shows all of it, signed out, on a phone-sized screen:
 [verify-6-390px.png](evidence/verify-6-390px.png).
 

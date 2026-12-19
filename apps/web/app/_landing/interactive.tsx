@@ -66,7 +66,7 @@ interface Stats {
   slashed: number;
 }
 
-export function LiveTotals() {
+function useStats(): Stats | undefined {
   const [stats, setStats] = useState<Stats>();
   useEffect(() => {
     let stopped = false;
@@ -82,6 +82,42 @@ export function LiveTotals() {
       clearInterval(timer);
     };
   }, []);
+  return stats;
+}
+
+// The headline run of docs/run-records.md, and an ordinary settlement.
+const PROOF: [keyof Stats, string, string][] = [
+  ["passports", "passports", "/verify/5"],
+  [
+    "settled",
+    "IOUs settled",
+    explorerTxUrl("086BA63B19473FB7F30E887DA8E94D76174F7F645968D1A594D39ED8141304C1"),
+  ],
+  [
+    "strikes",
+    "strikes",
+    explorerTxUrl("C0FC9FDAA3DEA741944328E8E7B30FDFB9921E4D3A97738CA9DABF69571C66FB"),
+  ],
+];
+
+/** Live totals under the headline, each a link to one example of the thing counted. */
+export function HeroNumbers() {
+  const stats = useStats();
+  return (
+    <ul className="lp-numbers" aria-label="Live totals from the indexer">
+      {PROOF.map(([key, label, href]) => (
+        <li key={key}>
+          <a href={href} {...(href.startsWith("http") && { target: "_blank", rel: "noopener" })}>
+            <strong className="mono">{stats ? stats[key] : "…"}</strong> {label}
+          </a>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+export function LiveTotals() {
+  const stats = useStats();
   const items: [keyof Stats, string][] = [
     ["passports", "Passports created"],
     ["calls", "Paid calls"],

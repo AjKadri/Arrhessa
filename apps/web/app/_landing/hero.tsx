@@ -1,10 +1,12 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { formatMec, type Passport } from "@arrhessa/core";
+import { ChainUnreachable, formatMec, type Passport } from "@arrhessa/core";
 import { DEMO_AGENT_DID, SIMULATED } from "../../lib/config.ts";
 import { contractClient } from "../../lib/contract.ts";
+import { ChainNotice } from "../../lib/chain-notice.tsx";
 import { useFeed } from "../../lib/feed.tsx";
+import { heroFocus } from "../../lib/hero.ts";
 
 /** Counts toward a new value instead of jumping. */
 function useCountUp(target: number): number {
@@ -35,12 +37,10 @@ export function LivePassport() {
   const { feed, down } = useFeed(undefined, 100);
   const client = useMemo(() => contractClient(), []);
   const [passport, setPassport] = useState<Passport>();
+  // The contract has no such passport, as opposed to not having answered.
+  const [missing, setMissing] = useState(false);
 
-  const focus = useMemo(() => {
-    const events = feed?.events ?? [];
-    const mine = DEMO_AGENT_DID ? events.find((e) => e.ownerDid === DEMO_AGENT_DID) : undefined;
-    return (mine ?? events.find((e) => e.type === "call") ?? events[0])?.passportId;
-  }, [feed]);
+  const focus = heroFocus(feed?.events, DEMO_AGENT_DID, down);
 
   useEffect(() => {
     if (!focus) return;
@@ -48,7 +48,7 @@ export function LivePassport() {
     const read = () =>
       client.passport(focus).then(
         (p) => !stopped && setPassport(p),
-        () => {},
+        (error) => !stopped && !(error instanceof ChainUnreachable) && setMissing(true),
       );
     void read();
     const timer = setInterval(read, 6000);
@@ -68,10 +68,11 @@ export function LivePassport() {
 
   return (
     <div className="lp-card" aria-live="polite">
+      <ChainNotice />
       <div className="lp-card-top">
         <span className="lp-chip">{SIMULATED ? "Simulated contract" : label}</span>
         <span className={`lp-status lp-status-${passport?.status ?? "none"}`}>
-          {passport?.status ?? (down ? "unreachable" : "waiting")}
+          {passport?.status ?? (missing ? "none" : "loading")}
         </span>
       </div>
       {passport ? (
@@ -103,7 +104,14 @@ export function LivePassport() {
         </>
       ) : (
         <p className="lp-muted">
-          {down ? "The live feed is unreachable right now." : "No passport has been used yet."}
+          {missing ? (
+            "No passport to show yet."
+          ) : (
+            <>
+              <span className="spinner" aria-hidden />{" "}
+              {focus ? `Loading passport ${focus}…` : "Loading the latest passport…"}
+            </>
+          )}
         </p>
       )}
     </div>

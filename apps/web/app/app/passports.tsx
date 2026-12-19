@@ -34,7 +34,8 @@ export function Passports({ wallet, did }: { wallet: Wallet; did: string }) {
     const check = () => {
       refresh().then(
         () => setProblem(""),
-        () => setProblem("Chain unreachable. Trying again."),
+        // The notice at the top of the page says why.
+        () => setProblem("Could not read your passports yet. Trying again."),
       );
       fetch(`${API_URL}/apis`)
         .then((r) => r.json())

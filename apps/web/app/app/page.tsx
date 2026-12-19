@@ -1,9 +1,10 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { formatMec, readBalance, readMeId, type MeId } from "@arrhessa/core";
-import { DEMO_AGENT_DID, DENOM, FAUCET_URL, REST_URL, SIMULATED } from "../../lib/config.ts";
+import { formatMec, type MeId } from "@arrhessa/core";
+import { DEMO_AGENT_DID, FAUCET_URL, SIMULATED } from "../../lib/config.ts";
 import { slowMeId } from "../../lib/agent-run.ts";
+import { balanceOf, meIdOf } from "../../lib/chain.ts";
 import { load, save, saveOnce } from "../../lib/db.ts";
 import { FeedList, useFeed } from "../../lib/feed.tsx";
 import { newMnemonic, walletFrom, type Wallet } from "../../lib/wallet.ts";
@@ -109,7 +110,6 @@ function Onboarding({ wallet }: { wallet: Wallet }) {
   const { address } = wallet;
   const [meId, setMeId] = useState<MeId | null>();
   const [balance, setBalance] = useState<bigint>();
-  const [unreachable, setUnreachable] = useState(false);
   const [topup, setTopup] = useState("");
   const [waitRound, setWaitRound] = useState(0);
 
@@ -118,16 +118,12 @@ function Onboarding({ wallet }: { wallet: Wallet }) {
     let timer: ReturnType<typeof setTimeout>;
     async function check() {
       try {
-        const [id, amount] = await Promise.all([
-          readMeId(REST_URL, address),
-          readBalance(REST_URL, address, DENOM),
-        ]);
+        const [id, amount] = await Promise.all([meIdOf(address), balanceOf(address)]);
         if (stopped) return;
         setMeId(id);
         setBalance(amount);
-        setUnreachable(false);
       } catch {
-        if (!stopped) setUnreachable(true);
+        // The notice at the top of the page says why; this just tries again.
       }
       if (!stopped) timer = setTimeout(check, 4000);
     }
@@ -177,7 +173,6 @@ function Onboarding({ wallet }: { wallet: Wallet }) {
     <>
       <section>
         <h2>Setup</h2>
-        {unreachable && <p className="error">Chain unreachable. Trying again.</p>}
         <p>
           {mark(true)} 1. Address created: <code>{address}</code>
         </p>

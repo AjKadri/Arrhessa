@@ -1,5 +1,6 @@
 import { Reveal } from "./_landing/reveal.tsx";
 import { LivePassport } from "./_landing/hero.tsx";
+import { HeroNumbers } from "./_landing/interactive.tsx";
 import { Walkthrough } from "./_landing/walkthrough.tsx";
 import { Comparison, Faq, Proof, TryItSection } from "./_landing/sections.tsx";
 import "./_landing/landing.css";
@@ -28,6 +29,7 @@ export default function Landing() {
               APIs get paid per call. An agent that overspends is refused, and its owner takes a
               strike.
             </p>
+            <HeroNumbers />
             <a className="lp-btn" href="/app">
               Open app →
             </a>

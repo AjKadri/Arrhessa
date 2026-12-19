@@ -24,7 +24,7 @@ export function Verify({ id }: { id: string }) {
         (error) =>
           setProblem(
             error instanceof ChainUnreachable
-              ? "Chain unreachable. Trying again."
+              ? `Loading passport ${id}…`
               : `There is no passport ${id}.`,
           ),
       );

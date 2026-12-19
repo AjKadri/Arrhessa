@@ -34,7 +34,7 @@ export const feeFor = (simulatedGas: number) => {
 };
 
 const TRANSPORT =
-  /fetch failed|failed to fetch|load failed|ECONN|ETIMEDOUT|EAI_AGAIN|ENOTFOUND|EPIPE|UND_ERR|socket|network|timed? ?out|status( on response)?:? 5\d\d|status code 5\d\d/i;
+  /fetch failed|failed to fetch|load failed|ECONN|ETIMEDOUT|EAI_AGAIN|ENOTFOUND|EPIPE|UND_ERR|socket|network|timed? ?out|status( on response)?:? (403|429|5\d\d)|status code (403|429|5\d\d)/i;
 
 /** Tells "the chain cannot be reached" apart from "the chain or the contract said no". */
 export function chainError(error: unknown): Error {

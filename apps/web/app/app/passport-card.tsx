@@ -172,9 +172,10 @@ export function PassportCard({
             </button>
           </form>
           {apis && <TryCall passport={p} apis={apis} />}
-          {apis && <Playground passport={p} apis={apis} />}
         </>
       )}
+      {/* Stays up after a freeze, so a run that caused it can still be read. */}
+      {mine && open && apis && <Playground passport={p} apis={apis} view={view} />}
       <h3>Live feed</h3>
       <FeedList passport={id} limit={20} />
       <p>

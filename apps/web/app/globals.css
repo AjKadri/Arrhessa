@@ -230,13 +230,47 @@ dd {
 .total strong {
   font-size: 1.5rem;
 }
-.feed,
-.playground {
+.steps {
+  list-style: none;
+  padding: 0;
+  margin: 16px 0;
+}
+.steps li {
+  display: grid;
+  grid-template-columns: 1.4rem 1fr auto;
+  gap: 8px;
+  align-items: start;
+  padding: 0.5rem 0;
+  border-top: 1px solid var(--line);
+}
+.steps small {
+  display: block;
+  color: var(--muted);
+}
+.steps time {
+  font-family: var(--font-mono), ui-monospace, monospace;
+  color: var(--muted);
+}
+.steps .pending {
+  color: var(--muted);
+}
+.steps .done .mark {
+  color: var(--ok);
+}
+.steps .failed .mark {
+  color: var(--bad);
+}
+.help {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 0 16px 4px;
+  margin: 12px 0;
+}
+.feed {
   list-style: none;
   padding: 0;
 }
-.feed li,
-.playground li {
+.feed li {
   padding: 0.6rem 0;
   border-top: 1px solid var(--line);
 }

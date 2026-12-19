@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { formatMec, type Passport } from "@arrhessa/core";
-import { useFeed } from "./feed.tsx";
+import { useFeed, type FeedItem } from "./feed.tsx";
 import { dateTime, passportView, type PassportView } from "./passport-state.ts";
 
 /** Seconds added to the countdown, because the chain's clock runs a block behind this one. */
@@ -16,6 +16,9 @@ export interface LiveView extends PassportView {
   /** A revoke has gone unexplained by the feed for a minute. */
   waitedLong: boolean;
   withdrawn?: { budget: string; bond: string } | undefined;
+  /** This passport's own history, and whether it has been read yet. */
+  events: FeedItem[];
+  ready: boolean;
 }
 
 /** The passport's state, from its own history and any freeze on its owner's other passports. */
@@ -41,6 +44,8 @@ export function usePassportView(passport: Passport): LiveView {
   return {
     ...view,
     wait,
+    events: own,
+    ready: history.feed !== undefined || history.down,
     feedDown: history.down || (history.feed?.unreachable.length ?? 0) > 0,
     waitedLong,
     withdrawn: out && { budget: out["budget"]!, bond: out["bond"]! },

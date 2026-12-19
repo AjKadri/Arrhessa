@@ -6,7 +6,7 @@ import { explorerTxUrl } from "@arrhessa/chain";
 import { DEMO_AGENT_DID, INDEXER_URL } from "./config.ts";
 import { dateTime } from "./passport-state.ts";
 
-interface Item {
+export interface FeedItem {
   time: number;
   passportId: string;
   type: string;
@@ -18,7 +18,7 @@ interface Item {
 }
 
 interface Feed {
-  events: Item[];
+  events: FeedItem[];
   unreachable: string[];
 }
 
@@ -71,7 +71,7 @@ const tones: Record<string, string> = {
   settled: "ok",
 };
 
-function describe({ type, attributes: a }: Item): string {
+function describe({ type, attributes: a }: FeedItem): string {
   const mec = (units = "0") => `${formatMec(units)} MEC`;
   const why = reasons[a.reason ?? ""] ?? a.reason;
   switch (type) {

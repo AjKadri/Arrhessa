@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { formatMec, readBalance, readMeId, type MeId } from "@arrhessa/core";
 import { DEMO_AGENT_DID, DENOM, FAUCET_URL, REST_URL, SIMULATED } from "../../lib/config.ts";
+import { slowMeId } from "../../lib/agent-run.ts";
 import { load, save, saveOnce } from "../../lib/db.ts";
 import { FeedList, useFeed } from "../../lib/feed.tsx";
 import { newMnemonic, walletFrom, type Wallet } from "../../lib/wallet.ts";
@@ -224,16 +225,48 @@ function MeIdWait({ address }: { address: string }) {
       .then(setSince)
       .catch(() => setSince(Date.now()));
   }, [address]);
-  return since === undefined ? null : <WaitClock since={since} />;
+  return since === undefined ? null : <WaitClock since={since} address={address} />;
 }
 
-function WaitClock({ since }: { since: number }) {
+function WaitClock({ since, address }: { since: number; address: string }) {
   const seconds = useElapsed(since);
+  const [copied, setCopied] = useState(false);
   return (
-    <p role="status">
-      <span className="spinner" aria-hidden /> Waiting for your ME ID: {clock(seconds)}. It usually
-      takes 2–4 minutes, and this ticks by itself when it arrives.
-    </p>
+    <>
+      <p role="status">
+        <span className="spinner" aria-hidden /> Waiting for your ME ID: {clock(seconds)}. It
+        usually takes 2–4 minutes, and this ticks by itself when it arrives.
+      </p>
+      {slowMeId(seconds) && (
+        <div className="help">
+          <p>
+            <strong>Taking longer than usual?</strong> Check that this is the address you gave the
+            faucet:
+          </p>
+          <p>
+            <code>{address}</code>
+          </p>
+          <button
+            className="quiet"
+            onClick={() =>
+              void navigator.clipboard.writeText(address).then(
+                () => setCopied(true),
+                () => setCopied(false),
+              )
+            }
+          >
+            {copied ? "Copied" : "Copy address"}
+          </button>
+          <p>
+            <a href={FAUCET_URL} target="_blank" rel="noopener">
+              Open the faucet
+            </a>{" "}
+            and use its <strong>Testnet ME ID</strong> tab. Check your connection too. This page
+            keeps checking.
+          </p>
+        </div>
+      )}
+    </>
   );
 }
 

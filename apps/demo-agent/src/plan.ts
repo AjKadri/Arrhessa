@@ -13,7 +13,7 @@ export interface Schedule {
 }
 
 export const DEFAULT_SCHEDULE: Schedule = {
-  callsPerHour: 2,
+  callsPerHour: 1,
   activeFrom: 7,
   activeTo: 18,
   rogueHour: 14,
@@ -26,6 +26,12 @@ export interface Progress {
   /** "YYYY-MM-DD" of the last rogue run. */
   lastRogueDay?: string;
 }
+
+/** Left in the team wallet for the gas of its own transactions. */
+const GAS_RESERVE = 10_000_000n; // 0.1 MEC
+
+/** Whether the wallet can put `amount` more into the vault and still pay gas. */
+export const canRefill = (balance: bigint, amount: bigint) => balance >= amount + GAS_RESERVE;
 
 export const hourKey = (now: Date) => now.toISOString().slice(0, 13);
 export const dayKey = (now: Date) => now.toISOString().slice(0, 10);

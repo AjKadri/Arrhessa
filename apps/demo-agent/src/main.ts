@@ -25,6 +25,7 @@ import { agentPassport, arrhessaFetch, rogueRun, RogueImpossible } from "@arrhes
 import { fileStore } from "@arrhessa/sdk/node";
 import {
   callsDue,
+  canRefill,
   dayKey,
   DEFAULT_SCHEDULE,
   hourKey,
@@ -33,6 +34,7 @@ import {
   type Progress,
   type Schedule,
 } from "./plan.ts";
+import { balanceMonitor } from "./status.ts";
 
 const env = process.env;
 const REST = env.REST_URL || "https://beta-hub-1317.explorer-testnet.me";
@@ -48,8 +50,6 @@ const mec = (text: string) => parseMec(text);
 // What the main passport holds, in MEC. Small on purpose: it is refilled when it runs low.
 const MAIN = { budget: mec("0.5"), bond: mec("0.2"), perCall: mec("0.01"), daily: mec("0.3") };
 const REFILL_BELOW = mec("0.1");
-/** The team wallet keeps this much for gas and new users' top-ups before it refills the vault. */
-const KEEP_IN_WALLET = mec("1");
 /** One rogue passport: 0.03 MEC in the vault, 0.04 in the bond. */
 const ROGUE = { budget: mec("0.03"), bond: mec("0.04"), perCall: mec("0.01"), daily: mec("0.1") };
 
@@ -243,7 +243,7 @@ async function refill(owner: ContractClient, address: string, state: State) {
   const passport = await reader.passport(state.passportId!);
   if (passport.status !== "active" || BigInt(passport.budget_remaining) >= REFILL_BELOW) return;
   const balance = await readBalance(REST, address, DEPLOYMENT.denom);
-  if (balance < KEEP_IN_WALLET + MAIN.budget) {
+  if (!canRefill(balance, MAIN.budget)) {
     log(
       `vault low (${formatMec(passport.budget_remaining)} MEC) and the team wallet cannot refill`,
     );
@@ -309,6 +309,17 @@ async function run() {
   log(
     `demo agent for passport ${state.passportId}: ${schedule.callsPerHour} calls an hour, ${schedule.activeFrom}-${schedule.activeTo} UTC, rogue after ${schedule.rogueHour}:00`,
   );
+
+  const monitor = balanceMonitor({
+    team: address,
+    topup: env.TOPUP_ADDRESS,
+    read: (wallet) => readBalance(REST, wallet, DEPLOYMENT.denom),
+    log,
+  });
+  // For the operator only: it listens on this machine and nothing proxies to it.
+  await monitor.listen(Number(env.STATUS_PORT || 8799));
+  await monitor.check();
+  setInterval(() => void monitor.check(), 3600_000);
 
   let busy = false;
   const tick = async () => {

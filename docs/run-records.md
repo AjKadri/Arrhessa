@@ -29,7 +29,7 @@ IOUs were settled together on chain.
 
 ## The demo agent
 
-A real agent owned by the team's ME ID `2612153411865` makes paid calls every hour, so the feed and
+A real agent owned by the team's ME ID `2612153411865` makes a paid call hourly, 07:00 to 18:00 UTC, so the feed and
 the landing page always show recent activity (see [demo-agent.md](demo-agent.md)). Its passport 5:
 
 | Step | Transaction |

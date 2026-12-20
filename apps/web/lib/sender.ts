@@ -4,10 +4,7 @@ import { sha256 } from "@cosmjs/crypto";
 import { toHex } from "@cosmjs/encoding";
 import { BroadcastTxError, SigningStargateClient } from "@cosmjs/stargate";
 import { TxRaw } from "cosmjs-types/cosmos/tx/v1beta1/tx";
-import type { Sender } from "./topup.ts";
-
-// ME Hub refuses any transaction paying less than this, whatever its gas (seen on testnet).
-const MIN_FEE = "10000";
+import { TOPUP_FEE, type Sender } from "./topup.ts";
 
 export function teamSender(rpc: string, mnemonic: string, denom: string): Sender {
   async function connect() {
@@ -18,13 +15,17 @@ export function teamSender(rpc: string, mnemonic: string, denom: string): Sender
   }
 
   return {
+    async balance() {
+      const { client, from } = await connect();
+      return BigInt((await client.getBalance(from, denom)).amount);
+    },
     async sign(to, amount) {
       const { client, from } = await connect();
       const message = {
         typeUrl: "/cosmos.bank.v1beta1.MsgSend",
         value: { fromAddress: from, toAddress: to, amount: [{ denom, amount: String(amount) }] },
       };
-      const fee = { gas: "200000", amount: [{ denom, amount: MIN_FEE }] };
+      const fee = { gas: "200000", amount: [{ denom, amount: String(TOPUP_FEE) }] };
       const expires = BigInt((await client.getHeight()) + 100);
       const signed = await client.sign(from, [message], fee, "", undefined, expires);
       const bytes = TxRaw.encode(signed).finish();

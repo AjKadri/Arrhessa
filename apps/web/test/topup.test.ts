@@ -11,8 +11,10 @@ let sent: string[];
 let outcome: "ok" | "rejected" | "lost";
 let found: "ok" | "failed" | "unknown";
 let time: number;
+let held: bigint;
 
 const sender: Sender = {
+  balance: async () => held,
   async sign(to) {
     return {
       hash: `H${sent.length}`,
@@ -42,6 +44,7 @@ beforeEach(async () => {
   sent = [];
   outcome = "ok";
   found = "unknown";
+  held = 1_000_000n;
   time = Date.parse("2026-12-11T10:00:00Z");
 });
 afterEach(() => rm(folder, { recursive: true, force: true }));
@@ -87,6 +90,15 @@ describe("top-up", () => {
     found = "ok";
     expect(await make()(address(1))).toBe("already");
     expect(sent).toEqual([]);
+  });
+
+  it("says the wallet is empty instead of sending a transfer it cannot pay", async () => {
+    // 10 to send and 10000 for the fee.
+    held = 10_009n;
+    expect(await make()(address(1))).toBe("empty");
+    expect(sent).toEqual([]);
+    held = 10_010n;
+    expect(await make()(address(1))).toBe("sent");
   });
 
   it("reports an outage instead of refusing", async () => {

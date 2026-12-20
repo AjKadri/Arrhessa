@@ -140,17 +140,19 @@ function Onboarding({ wallet }: { wallet: Wallet }) {
   const [usedUp, setUsedUp] = useState(false);
   const askTopup = useCallback(async () => {
     setTopup("Sending you a little MEC…");
-    const usedUpText =
-      "Our free top-up is used up for today. Claim test MEC on the faucet's main tab instead.";
+    // None of these is the user's doing, and the faucet for MEC can be down too.
+    const byHand =
+      "You can claim test MEC on the faucet's main tab. If that faucet is down, try again later.";
+    const empty = `Our free top-up wallet is empty. Your wallet and ME ID are fine. ${byHand}`;
     const messages: Record<string, string> = {
       sent: "Sent. Waiting for the chain to show it.",
-      already:
-        "This address already had its top-up. If you have spent it, claim test MEC on the faucet's main tab.",
+      already: `This address already had its top-up. If you have spent it: ${byHand}`,
       pending: "A top-up is on its way.",
-      // "failed" is the chain refusing the transfer, which is what an empty wallet looks like.
-      failed: usedUpText,
-      daily_cap: usedUpText,
-      not_configured: "Top-ups are not set up here. Claim test MEC on the faucet's main tab.",
+      empty,
+      // The chain refused the transfer.
+      failed: `Our free top-up did not go through. Your wallet and ME ID are fine. ${byHand}`,
+      daily_cap: `Our free top-ups are used up for today and start again at 00:00 UTC. ${byHand}`,
+      not_configured: `Top-ups are not set up here. ${byHand}`,
     };
     const retry = "The top-up did not go through yet. Retry in a moment.";
     try {
@@ -160,7 +162,7 @@ function Onboarding({ wallet }: { wallet: Wallet }) {
       });
       const { result } = (await response.json()) as { result: string };
       setTopup(messages[result] ?? retry);
-      setUsedUp(["already", "failed", "daily_cap", "not_configured"].includes(result));
+      setUsedUp(["already", "empty", "failed", "daily_cap", "not_configured"].includes(result));
     } catch {
       setTopup(retry);
       setUsedUp(false);

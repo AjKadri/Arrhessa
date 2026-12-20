@@ -3,7 +3,12 @@ import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 import { isAddress } from "@arrhessa/core";
 
+/** Flat fee of a top-up transfer. ME Hub refuses any transaction paying less. */
+export const TOPUP_FEE = 10_000n;
+
 export interface Sender {
+  /** What the top-up wallet holds. */
+  balance(): Promise<bigint>;
   /** Signs a transfer without sending it, so its hash is known first. */
   sign(to: string, amount: bigint): Promise<{ hash: string; broadcast(): Promise<boolean> }>;
   find(hash: string): Promise<"ok" | "failed" | "unknown">;
@@ -24,6 +29,7 @@ export type TopupResult =
   | "pending"
   | "no_me_id"
   | "daily_cap"
+  | "empty"
   | "bad_address"
   | "failed"
   | "chain_unreachable";
@@ -79,6 +85,7 @@ export function createTopup(options: TopupOptions) {
       .filter((e) => day(e.at) === day(now()))
       .reduce((sum, e) => sum + BigInt(e.amount), 0n);
     if (today + amount > dailyCap) return "daily_cap";
+    if ((await sender.balance()) < amount + TOPUP_FEE) return "empty";
 
     const transfer = await sender.sign(address, amount);
     const entry = { hash: transfer.hash, amount: amount.toString(), at: now(), sent: false };

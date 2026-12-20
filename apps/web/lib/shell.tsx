@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { Background } from "./background.tsx";
 import { ChainNotice } from "./chain-notice.tsx";
 import { SIMULATED } from "./config.ts";
 
@@ -6,6 +7,7 @@ import { SIMULATED } from "./config.ts";
 export function ProductShell({ children }: { children: ReactNode }) {
   return (
     <div className="app">
+      <Background />
       {SIMULATED && (
         <p className="simulated">
           <strong>Simulated contract</strong> Passports and their MEC are not on chain yet. Your

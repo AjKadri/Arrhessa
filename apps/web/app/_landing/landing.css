@@ -498,28 +498,6 @@ main.lp-main {
   }
 }
 
-/* The background photo, and the tint that keeps text readable over it. */
-.lp-bg {
-  position: fixed;
-  top: 0;
-  left: 0;
-  width: 100%;
-  height: 100lvh;
-  z-index: -1;
-  pointer-events: none;
-}
-.lp-bg img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  object-position: 70% 0;
-}
-.lp-bg::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: rgb(14 13 12 / 0.45);
-}
 /* Below the hero there is more to read, so more tint, full width, with soft edges. */
 .lp section.lp-dense {
   position: relative;
@@ -539,9 +517,4 @@ main.lp-main {
     rgb(14 13 12 / 0.75) calc(100% - 80px),
     transparent
   );
-}
-@media (max-width: 600px) {
-  .lp-bg::after {
-    background: rgb(14 13 12 / 0.68);
-  }
 }

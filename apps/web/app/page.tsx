@@ -1,5 +1,5 @@
 import { Reveal } from "./_landing/reveal.tsx";
-import { Background } from "./_landing/background.tsx";
+import { Background } from "../lib/background.tsx";
 import { LivePassport } from "./_landing/hero.tsx";
 import { HeroNumbers } from "./_landing/interactive.tsx";
 import { Walkthrough } from "./_landing/walkthrough.tsx";

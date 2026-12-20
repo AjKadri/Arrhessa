@@ -1,0 +1,166 @@
+{
+  "run": "create, deposit, revoke and withdraw through packages/chain",
+  "chainId": "mechain_400-1",
+  "contract": "me1uhezckzgw0n6yzqth4vej6rtamrq0ytw4r9ar7jnsykn6k300lmsky58y2",
+  "codeId": 185,
+  "owner": "me1x6ycgn0wmhtxgw0p8vercu8uzsuqnrryt8lwnp",
+  "passportId": "15",
+  "startedAt": "2026-12-20T16:30:17.531Z",
+  "result": "PASS",
+  "balanceBefore": "291601084",
+  "balanceAfter": "291445445",
+  "fees": "155639",
+  "steps": [
+    {
+      "name": "create",
+      "txHash": "452395443A13DD1347FE3B63BDD79E7D46CF8100D8CF8080C37A0269201F6403",
+      "events": [
+        {
+          "type": "passport_created",
+          "attributes": {
+            "passport_id": "15",
+            "owner": "me1x6ycgn0wmhtxgw0p8vercu8uzsuqnrryt8lwnp",
+            "owner_did": "2612153411865",
+            "kyc_level": "1",
+            "budget": "5000000",
+            "bond": "4000000"
+          }
+        }
+      ],
+      "passport": {
+        "passport_id": "15",
+        "owner": "me1x6ycgn0wmhtxgw0p8vercu8uzsuqnrryt8lwnp",
+        "owner_did": "2612153411865",
+        "kyc_level": "1",
+        "agent_pubkey": "AiIb1hSheKwgfVQVAdJzosCzBT4chdCvvjKhiUrxKvvt",
+        "status": "active",
+        "budget_remaining": "5000000",
+        "bond": "4000000",
+        "per_call_cap": "1000000",
+        "daily_cap": "6000000",
+        "spent_today": "0",
+        "allowed": [
+          {
+            "payee": "me19s0ncswkfjkxptfw62jmhgzls6hpjr22gz5334",
+            "allowance": "2000000"
+          },
+          {
+            "payee": "me1x6ycgn0wmhtxgw0p8vercu8uzsuqnrryt8lwnp",
+            "allowance": "2000000"
+          }
+        ],
+        "strikes": 2
+      },
+      "ownerBalance": "282557321"
+    },
+    {
+      "name": "deposit",
+      "txHash": "0A88E51385C220BA1C3D43C9E2F9DE8DD8DB92D95115DDD6C18957C200FAD2A5",
+      "events": [],
+      "passport": {
+        "passport_id": "15",
+        "owner": "me1x6ycgn0wmhtxgw0p8vercu8uzsuqnrryt8lwnp",
+        "owner_did": "2612153411865",
+        "kyc_level": "1",
+        "agent_pubkey": "AiIb1hSheKwgfVQVAdJzosCzBT4chdCvvjKhiUrxKvvt",
+        "status": "active",
+        "budget_remaining": "6000000",
+        "bond": "4000000",
+        "per_call_cap": "1000000",
+        "daily_cap": "6000000",
+        "spent_today": "0",
+        "allowed": [
+          {
+            "payee": "me19s0ncswkfjkxptfw62jmhgzls6hpjr22gz5334",
+            "allowance": "2000000"
+          },
+          {
+            "payee": "me1x6ycgn0wmhtxgw0p8vercu8uzsuqnrryt8lwnp",
+            "allowance": "2000000"
+          }
+        ],
+        "strikes": 2
+      },
+      "ownerBalance": "281518918"
+    },
+    {
+      "name": "revoke",
+      "txHash": "9415E738DAA160D89916D3A1AA1797DC322DE758D1E4361BACF955EA2836FBCA",
+      "events": [
+        {
+          "type": "revoked",
+          "attributes": {
+            "passport_id": "15",
+            "owner": "me1x6ycgn0wmhtxgw0p8vercu8uzsuqnrryt8lwnp",
+            "withdraw_after": "1797784848"
+          }
+        }
+      ],
+      "passport": {
+        "passport_id": "15",
+        "owner": "me1x6ycgn0wmhtxgw0p8vercu8uzsuqnrryt8lwnp",
+        "owner_did": "2612153411865",
+        "kyc_level": "1",
+        "agent_pubkey": "AiIb1hSheKwgfVQVAdJzosCzBT4chdCvvjKhiUrxKvvt",
+        "status": "revoked",
+        "budget_remaining": "6000000",
+        "bond": "4000000",
+        "per_call_cap": "1000000",
+        "daily_cap": "6000000",
+        "spent_today": "0",
+        "allowed": [
+          {
+            "payee": "me19s0ncswkfjkxptfw62jmhgzls6hpjr22gz5334",
+            "allowance": "2000000"
+          },
+          {
+            "payee": "me1x6ycgn0wmhtxgw0p8vercu8uzsuqnrryt8lwnp",
+            "allowance": "2000000"
+          }
+        ],
+        "strikes": 2
+      },
+      "ownerBalance": "281483410"
+    },
+    {
+      "name": "withdraw",
+      "txHash": "FDF1BABD3EE92515A118CC26603CF19F8B69D3C79483D2824B95BBD5F260778A",
+      "events": [
+        {
+          "type": "withdrawn",
+          "attributes": {
+            "passport_id": "15",
+            "owner": "me1x6ycgn0wmhtxgw0p8vercu8uzsuqnrryt8lwnp",
+            "budget": "6000000",
+            "bond": "4000000"
+          }
+        }
+      ],
+      "passport": {
+        "passport_id": "15",
+        "owner": "me1x6ycgn0wmhtxgw0p8vercu8uzsuqnrryt8lwnp",
+        "owner_did": "2612153411865",
+        "kyc_level": "1",
+        "agent_pubkey": "AiIb1hSheKwgfVQVAdJzosCzBT4chdCvvjKhiUrxKvvt",
+        "status": "revoked",
+        "budget_remaining": "0",
+        "bond": "0",
+        "per_call_cap": "1000000",
+        "daily_cap": "6000000",
+        "spent_today": "0",
+        "allowed": [
+          {
+            "payee": "me19s0ncswkfjkxptfw62jmhgzls6hpjr22gz5334",
+            "allowance": "2000000"
+          },
+          {
+            "payee": "me1x6ycgn0wmhtxgw0p8vercu8uzsuqnrryt8lwnp",
+            "allowance": "2000000"
+          }
+        ],
+        "strikes": 2
+      },
+      "ownerBalance": "291445445"
+    }
+  ]
+}

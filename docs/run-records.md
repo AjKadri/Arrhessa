@@ -51,3 +51,18 @@ Passport 3 (a separate test run): two APIs each accepted an IOU the vault could 
 One settled, the other was refused, a strike was recorded and the bond paid the API:
 [settled](https://www.explorer-testnet.me/transactions/03E3F84B4286C085AD24B318253966D96525D16E0CE9048C61DD663F07DFF89B),
 [refused, struck, slashed](https://www.explorer-testnet.me/transactions/1063A3FE50498E57C1C14720951648E38CAF7E300960DD649DB3D2581D862D0B).
+
+## Deposit, revoke and withdraw
+
+Passport 15, a throwaway on the team's ME ID, made with
+[packages/chain/scripts/lifecycle.ts](../packages/chain/scripts/lifecycle.ts) on Dec 20. It paid for
+no calls. The owner's balance fell by the transaction fees alone (0.00155639 MEC), so everything put
+in came back. [Record](../packages/chain/runs/lifecycle-2026-12-20T16-30-17-531Z.json),
+[public page](https://arrhessa.ajkadri.dev/verify/15).
+
+| Step | Passport afterwards | Transaction |
+| --- | --- | --- |
+| Created (budget 0.05 MEC, bond 0.04 MEC) | active | [`452395443A13…`](https://www.explorer-testnet.me/transactions/452395443A13DD1347FE3B63BDD79E7D46CF8100D8CF8080C37A0269201F6403) |
+| 0.01 MEC added to the budget | active, budget 0.06 | [`0A88E51385C2…`](https://www.explorer-testnet.me/transactions/0A88E51385C220BA1C3D43C9E2F9DE8DD8DB92D95115DDD6C18957C200FAD2A5) |
+| Revoked | revoked, withdraw opens 10 minutes later | [`9415E738DAA1…`](https://www.explorer-testnet.me/transactions/9415E738DAA160D89916D3A1AA1797DC322DE758D1E4361BACF955EA2836FBCA) |
+| Withdrawn: 0.06 budget and 0.04 bond returned | revoked, budget 0, bond 0 (shown as withdrawn) | [`FDF1BABD3EE9…`](https://www.explorer-testnet.me/transactions/FDF1BABD3EE92515A118CC26603CF19F8B69D3C79483D2824B95BBD5F260778A) |

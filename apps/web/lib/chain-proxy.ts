@@ -1,5 +1,6 @@
 // The server side of the fallback: ME ID, balance and passport queries, and nothing else.
 import { DEPLOYMENT } from "@arrhessa/chain";
+import { isAddress } from "@arrhessa/core";
 
 export interface ProxyAnswer {
   status: number;
@@ -20,7 +21,6 @@ const LONGEST_WAIT_MS = 60_000;
 const PER_SECOND = 5;
 const MOST_CACHED = 1000;
 
-const ADDRESS = /^me1[0-9a-z]{38}$/;
 const NUMBER = /^\d{1,20}$/;
 
 /** The path to ask the chain for, or undefined if this is not one of the three queries. */
@@ -32,11 +32,11 @@ function upstreamPath(
   const at = path.join("/");
   if (at === "metaearth/did/did") {
     const address = params.get("address") ?? "";
-    return ADDRESS.test(address) ? `/metaearth/did/did?address=${address}` : undefined;
+    return isAddress(address) ? `/metaearth/did/did?address=${address}` : undefined;
   }
   const balance = /^cosmos\/bank\/v1beta1\/balances\/([^/]+)\/by_denom$/.exec(at);
   if (balance) {
-    const ok = ADDRESS.test(balance[1]!) && params.get("denom") === DEPLOYMENT.denom;
+    const ok = isAddress(balance[1]!) && params.get("denom") === DEPLOYMENT.denom;
     return ok ? `/${at}?denom=${DEPLOYMENT.denom}` : undefined;
   }
   const query = contractQuery(at, params);
@@ -51,7 +51,7 @@ function contractQuery(at: string, params: URLSearchParams): object | undefined 
   const payee = params.get("payee") ?? "";
   if (at === "passport" && NUMBER.test(id)) return { passport: { passport_id: id } };
   if (at === "passport" && NUMBER.test(did)) return { passport_by_did: { did } };
-  if (at === "verify" && NUMBER.test(id) && ADDRESS.test(payee)) {
+  if (at === "verify" && NUMBER.test(id) && isAddress(payee)) {
     return { verify: { passport_id: id, payee } };
   }
   return undefined;
@@ -78,11 +78,17 @@ export function createProxy({
     try {
       const response = await send(`${rest}${path}`, { signal: AbortSignal.timeout(10_000) });
       const body: unknown = await response.json().catch(() => undefined);
-      if (body !== undefined && (response.ok || saidNo(body))) {
+      // A request the chain calls bad is an answer too, or one visitor could silence the proxy.
+      const answered = response.ok || [400, 404].includes(response.status) || saidNo(body);
+      if (body !== undefined && answered) {
         failures = 0;
         const answer = { status: response.status, body };
-        if (cache.size >= MOST_CACHED) cache.clear();
-        cache.set(path, { at: now(), answer });
+        // Contract answers are never reused: the agent reads what is settled and then what is
+        // left, and an older "left" beside a newer "settled" would have it sign past the vault.
+        if (!path.startsWith("/cosmwasm/")) {
+          if (cache.size >= MOST_CACHED) cache.clear();
+          cache.set(path, { at: now(), answer });
+        }
         return answer;
       }
       throw new Error(`the chain answered ${response.status}`);

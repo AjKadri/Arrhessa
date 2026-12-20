@@ -2,7 +2,9 @@ import { DEPLOYMENT } from "@arrhessa/chain";
 import { describe, expect, it, vi } from "vitest";
 import { createProxy } from "../lib/chain-proxy.ts";
 
-const address = `me1${"q".repeat(38)}`;
+const address = "me1x6ycgn0wmhtxgw0p8vercu8uzsuqnrryt8lwnp";
+/** Looks like an address, with a checksum that is wrong. */
+const mistyped = `me1${"q".repeat(38)}`;
 const q = (params: Record<string, string> = {}) => new URLSearchParams(params);
 
 function proxy(answer: () => Response = () => Response.json({ data: { ok: 1 } })) {
@@ -41,14 +43,39 @@ describe("chain proxy", () => {
     expect(upstream).not.toHaveBeenCalled();
   });
 
-  it("answers from a 5 second cache, and asks once for simultaneous requests", async () => {
+  it("answers balances from a 5 second cache, and asks once for simultaneous requests", async () => {
     const { p, upstream, at } = proxy();
-    await Promise.all([p(["passport"], q({ id: "5" })), p(["passport"], q({ id: "5" }))]);
+    const ask = () => p([...balance], q({ denom: "umec" }));
+    await Promise.all([ask(), ask()]);
     at(4_999);
-    await p(["passport"], q({ id: "5" }));
+    await ask();
     expect(upstream).toHaveBeenCalledTimes(1);
     at(5_000);
+    await ask();
+    expect(upstream).toHaveBeenCalledTimes(2);
+  });
+
+  // The agent reads what is settled first and then what is left. A cached vault from before a
+  // settlement, next to a settled amount from after it, would have it sign past the vault.
+  it("never answers a contract query from the cache", async () => {
+    const { p, upstream } = proxy();
     await p(["passport"], q({ id: "5" }));
+    await p(["passport"], q({ id: "5" }));
+    await p(["verify"], q({ id: "5", payee: address }));
+    await p(["verify"], q({ id: "5", payee: address }));
+    expect(upstream).toHaveBeenCalledTimes(4);
+  });
+
+  it("refuses an address with a bad checksum without asking the chain", async () => {
+    const { p, upstream } = proxy();
+    expect((await p(["metaearth", "did", "did"], q({ address: mistyped }))).status).toBe(404);
+    expect(upstream).not.toHaveBeenCalled();
+  });
+
+  it("does not take a bad request for an outage", async () => {
+    const { p, upstream } = proxy(() => Response.json({ message: "invalid" }, { status: 400 }));
+    expect((await p(["passport"], q({ id: "1" }))).status).toBe(400);
+    expect((await p(["passport"], q({ id: "2" }))).status).toBe(400);
     expect(upstream).toHaveBeenCalledTimes(2);
   });
 

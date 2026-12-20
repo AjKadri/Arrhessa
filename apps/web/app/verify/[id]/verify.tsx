@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import { ChainUnreachable, formatMec, type Passport } from "@arrhessa/core";
-import { SIMULATED } from "../../../lib/config.ts";
+import { INDEXER_URL, SIMULATED } from "../../../lib/config.ts";
 import { contractClient } from "../../../lib/contract.ts";
 import { FeedList } from "../../../lib/feed.tsx";
 import { StateNote, usePassportView } from "../../../lib/state-note.tsx";
@@ -78,11 +78,44 @@ function Found({ passport, problem }: { passport: Passport; problem: string }) {
             </div>
           ))}
         </dl>
+        {passport.strikes > 0 && <StrikeSources passport={passport} />}
       </section>
       <section>
         <h2>History</h2>
         <FeedList passport={passport.passport_id} limit={100} />
       </section>
     </>
+  );
+}
+
+/** Strikes belong to the ME ID, so this passport's own history may not show them. */
+function StrikeSources({ passport }: { passport: Passport }) {
+  const { owner_did: did, strikes } = passport;
+  const [from, setFrom] = useState<string[]>([]);
+  useEffect(() => {
+    let stopped = false;
+    fetch(`${INDEXER_URL}/strikes?${new URLSearchParams({ did })}`)
+      .then((r) => r.json())
+      .then((body: { events: { passportId: string }[] }) => {
+        if (!stopped) setFrom([...new Set(body.events.map((e) => e.passportId))]);
+      })
+      // The sentence still stands without the links.
+      .catch(() => {});
+    return () => {
+      stopped = true;
+    };
+  }, [did, strikes]);
+  return (
+    <p>
+      Strikes are on the owner&apos;s ME ID, counted across all their passports.
+      {from.length > 0 && " These came from "}
+      {from.map((id, i) => (
+        <Fragment key={id}>
+          {i > 0 && (i === from.length - 1 ? " and " : ", ")}
+          <a href={`/verify/${id}`}>passport {id}</a>
+        </Fragment>
+      ))}
+      {from.length > 0 && "."}
+    </p>
   );
 }

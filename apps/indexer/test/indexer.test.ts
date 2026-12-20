@@ -72,6 +72,32 @@ describe("indexer", () => {
     indexer.close();
   });
 
+  it("lists the strikes on one ME ID, whichever passport they came from", async () => {
+    const strike = (id: number, passportId: string, did: string): Activity => ({
+      id,
+      time: id,
+      passportId,
+      type: "strike",
+      attributes: { owner_did: did },
+    });
+    const many = Array.from({ length: 300 }, (_, i) => call(i + 10, "5"));
+    const records = [strike(1, "8", "a"), strike(2, "9", "b"), strike(3, "12", "a"), ...many];
+    const { source } = fake("a", records);
+    const indexer = createIndexer({
+      file: ":memory:",
+      sources: { chain: source },
+      simulated: false,
+    });
+    await indexer.poll();
+    await new Promise<void>((done) => indexer.server.listen(0, done));
+    const { port } = indexer.server.address() as AddressInfo;
+    const response = await fetch(`http://127.0.0.1:${port}/strikes?did=a`);
+    const body = (await response.json()) as { events: { passportId: string }[] };
+    expect(body.events.map((e) => e.passportId)).toEqual(["8", "12"]);
+    indexer.server.close();
+    indexer.close();
+  });
+
   it("counts what it has indexed", async () => {
     const at = (id: number, type: string): Activity => ({
       id,

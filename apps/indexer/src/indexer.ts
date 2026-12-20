@@ -56,6 +56,10 @@ export function createIndexer({ file, sources, simulated }: IndexerOptions) {
     `SELECT json_extract(data, '$.attributes.owner_did') AS did FROM events
      WHERE passport = ? AND json_extract(data, '$.type') = 'created' LIMIT 1`,
   );
+  const strikesOn = db.prepare(
+    `SELECT source, data FROM events WHERE json_extract(data, '$.type') = 'strike'
+     AND json_extract(data, '$.attributes.owner_did') = ? ORDER BY time, id`,
+  );
   const countOf = db.prepare(
     `SELECT json_extract(data, '$.type') AS type, COUNT(*) AS n FROM events GROUP BY type`,
   );
@@ -91,11 +95,16 @@ export function createIndexer({ file, sources, simulated }: IndexerOptions) {
     );
   }
 
+  type Row = { source: string; data: string };
+
   function feed(passport?: string, limit = 50): Feed {
-    const rows = (passport ? ofPassport.all(passport, limit) : latest.all(limit)) as {
-      source: string;
-      data: string;
-    }[];
+    return read((passport ? ofPassport.all(passport, limit) : latest.all(limit)) as Row[]);
+  }
+
+  /** Every strike on one ME ID, oldest first, however long ago. */
+  const strikes = (did: string): Feed => read(strikesOn.all(did) as Row[]);
+
+  function read(rows: Row[]): Feed {
     const owners = new Map<string, string | undefined>();
     const owner = (id: string) => {
       if (!owners.has(id)) owners.set(id, (ownerOf.get(id) as { did?: string } | undefined)?.did);
@@ -125,7 +134,8 @@ export function createIndexer({ file, sources, simulated }: IndexerOptions) {
 
   const server = createServer((request, response) => {
     const url = new URL(request.url ?? "/", "http://indexer");
-    const found = request.method === "GET" && ["/events", "/stats"].includes(url.pathname);
+    const found =
+      request.method === "GET" && ["/events", "/stats", "/strikes"].includes(url.pathname);
     const limit = Number(url.searchParams.get("limit") ?? 50);
     response.writeHead(found ? 200 : 404, {
       "content-type": "application/json",
@@ -135,12 +145,14 @@ export function createIndexer({ file, sources, simulated }: IndexerOptions) {
       JSON.stringify(
         found && url.pathname === "/stats"
           ? stats()
-          : found
-            ? feed(
-                url.searchParams.get("passport") ?? undefined,
-                Number.isInteger(limit) && limit > 0 ? Math.min(limit, 200) : 50,
-              )
-            : { error: "not found" },
+          : found && url.pathname === "/strikes"
+            ? strikes(url.searchParams.get("did") ?? "")
+            : found
+              ? feed(
+                  url.searchParams.get("passport") ?? undefined,
+                  Number.isInteger(limit) && limit > 0 ? Math.min(limit, 200) : 50,
+                )
+              : { error: "not found" },
       ),
     );
   });
@@ -160,5 +172,5 @@ export function createIndexer({ file, sources, simulated }: IndexerOptions) {
     };
   }
 
-  return { poll, feed, stats, server, start, close: () => db.close() };
+  return { poll, feed, strikes, stats, server, start, close: () => db.close() };
 }

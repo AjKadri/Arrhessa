@@ -149,3 +149,5 @@ It answers `402 Payment Required` with the price and who to pay.
   and the API can lose up to its allowance.
 - The daily cap counts by the day of settlement: IOUs settled after midnight UTC count against the
   new day.
+- The ME testnet pauses during its own upgrades (announced by @MetaEarthDevs): the faucet, explorer
+  and transactions stop for a few hours. If the app says it can't reach the chain, check there first.

@@ -10,8 +10,6 @@ The seam between the two lanes, owned by both.
 
 ## Files
 
-These will live here:
-
 - `iou.md`
 - `contract-api.json`
 - `vectors.json`

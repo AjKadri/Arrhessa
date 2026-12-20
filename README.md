@@ -78,14 +78,14 @@ strikes freeze the ME ID. The exact bytes and rules are in [spec/](spec/README.m
 
 ## Repo map
 
-| Folder | What is in it | Lane |
-| --- | --- | --- |
-| [contracts/](contracts) | The CosmWasm passport contract (Rust) | A: chain |
-| [scripts/](scripts) | Contract build, deploy and testnet checks | A: chain |
-| [packages/](packages) | IOU encoding, chain client, agent SDK, HTTP 402 middleware, simulated contract | B: product |
-| [apps/](apps) | Web app, demo APIs, indexer, scheduled demo agent, simulation server | B: product |
-| [docs/](docs) | Run records and screenshots | B: product |
-| [spec/](spec) | The interface both sides build against | A and B |
+| Folder | What is in it |
+| --- | --- |
+| [contracts/](contracts) | The CosmWasm passport contract (Rust) |
+| [scripts/](scripts) | Contract build, deploy and testnet checks |
+| [packages/](packages) | IOU encoding, chain client, agent SDK, HTTP 402 middleware, simulated contract |
+| [apps/](apps) | Web app, demo APIs, indexer, scheduled demo agent, simulation server |
+| [docs/](docs) | Run records and screenshots |
+| [spec/](spec) | The interface both sides build against |
 
 ## Run it locally
 

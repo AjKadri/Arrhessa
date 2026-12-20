@@ -36,4 +36,8 @@ withdrawn.
 Once an hour the agent reads the top-up wallet (warns below 1.5 MEC) and the team wallet (warns
 below 1 MEC). A warning is a `BALANCE WARNING` line in its log. The last check is at
 `http://127.0.0.1:8799/status` on the machine it runs on, and nothing proxies to it. Set
-`TOPUP_ADDRESS` to the top-up wallet's public address.
+`TOPUP_ADDRESS` to the top-up wallet's public address. With `NTFY_TOPIC` set, each warning also
+goes to a phone through [ntfy.sh](https://ntfy.sh), at most once in 6 hours for each wallet.
+`main.ts test-alert` sends a test message.
+
+The top-up wallet gives each new ME ID 0.25 MEC, once, up to 4 MEC (16 new users) a day.

@@ -1,3 +1,6 @@
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { balanceMonitor } from "../src/status.ts";
 
@@ -63,5 +66,55 @@ describe("balance check", () => {
   it("serves nothing but the status", async () => {
     const { monitor } = make({ [team]: 0n, [topup]: 0n });
     expect((await served(monitor, "/other")).status).toBe(404);
+  });
+});
+
+describe("phone alerts", () => {
+  const folder = mkdtempSync(join(tmpdir(), "arrhessa-"));
+  afterEach(() => rmSync(join(folder, "alerts.json"), { force: true }));
+
+  function watched() {
+    const sent: string[] = [];
+    const held: Record<string, bigint> = { [team]: 500_000_000n, [topup]: 100_000_000n };
+    const state = { time: Date.parse("2026-12-21T07:00:00Z"), down: false };
+    const make = () =>
+      balanceMonitor({
+        team,
+        topup,
+        read: async (address) => held[address]!,
+        log: () => {},
+        alert: async (text) => {
+          if (state.down) throw new Error("offline");
+          sent.push(text);
+        },
+        alertFile: join(folder, "alerts.json"),
+        now: () => state.time,
+      });
+    return { make, sent, held, state };
+  }
+  const HOUR = 3600_000;
+
+  it("alerts at most once in 6 hours for each wallet, across restarts", async () => {
+    const { make, sent, held, state } = watched();
+    await make().check();
+    expect(sent).toEqual(["Arrhessa: the top-up wallet has 1 MEC, below 1.5 MEC"]);
+    state.time += 5 * HOUR;
+    held[team] = 50_000_000n;
+    await make().check();
+    expect(sent.slice(1)).toEqual(["Arrhessa: the team wallet has 0.5 MEC, below 1 MEC"]);
+    state.time += HOUR;
+    await make().check();
+    expect(sent.slice(2)).toEqual(["Arrhessa: the top-up wallet has 1 MEC, below 1.5 MEC"]);
+  });
+
+  it("tries again next time when an alert could not be sent", async () => {
+    const { make, sent, state } = watched();
+    state.down = true;
+    const monitor = make();
+    await monitor.check();
+    state.down = false;
+    state.time += HOUR;
+    await monitor.check();
+    expect(sent).toHaveLength(1);
   });
 });

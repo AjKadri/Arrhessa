@@ -34,7 +34,7 @@ import {
   type Progress,
   type Schedule,
 } from "./plan.ts";
-import { balanceMonitor } from "./status.ts";
+import { balanceMonitor, ntfyAlert } from "./status.ts";
 
 const env = process.env;
 const REST = env.REST_URL || "https://beta-hub-1317.explorer-testnet.me";
@@ -315,6 +315,8 @@ async function run() {
     topup: env.TOPUP_ADDRESS,
     read: (wallet) => readBalance(REST, wallet, DEPLOYMENT.denom),
     log,
+    alert: env.NTFY_TOPIC ? ntfyAlert(env.NTFY_TOPIC) : undefined,
+    alertFile: resolve(data, "alerts.json"),
   });
   // For the operator only: it listens on this machine and nothing proxies to it.
   await monitor.listen(Number(env.STATUS_PORT || 8799));
@@ -360,7 +362,11 @@ async function run() {
 const command = process.argv[2];
 if (command === "setup") await setup();
 else if (command === "run") await run();
-else {
-  console.error("usage: main.ts setup | run");
+else if (command === "test-alert") {
+  if (!env.NTFY_TOPIC) throw new Error("NTFY_TOPIC is not set");
+  await ntfyAlert(env.NTFY_TOPIC)("Arrhessa test alert: low-wallet warnings will arrive here.");
+  log("test alert sent");
+} else {
+  console.error("usage: main.ts setup | run | test-alert");
   process.exit(1);
 }

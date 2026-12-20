@@ -14,7 +14,8 @@ The ME ID step takes a few minutes. While it does, look at a passport with histo
    phrase, write it down and confirm. It is a testnet wallet kept in your browser.
 2. Press **Copy address and open the faucet**. On the faucet's **Testnet ME ID** tab, paste your
    address and apply. The app notices the ID by itself, usually within 2 to 4 minutes, and sends you
-   0.25 test MEC. If it cannot, the same button takes you to the faucet for MEC.
+   0.25 test MEC, once per ME ID and for up to 16 new users a day. If it cannot, the same button
+   takes you to the faucet for MEC.
 3. Press **Create passport**. The defaults work.
 4. Press **Run agent: 4 paid calls**. Each call is served at once and settles on chain shortly after.
 5. Press **Run rogue agent**. The agent promises two APIs more than the passport allows. Watch the

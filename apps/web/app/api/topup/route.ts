@@ -2,7 +2,7 @@ import { resolve } from "node:path";
 import { readMeId } from "@arrhessa/core";
 import { DENOM, REST_URL } from "../../../lib/config.ts";
 import { teamSender } from "../../../lib/sender.ts";
-import { createLimiter, createTopup, type TopupResult } from "../../../lib/topup.ts";
+import { createLimiter, createTopup, DEFAULTS, type TopupResult } from "../../../lib/topup.ts";
 
 let topup: ((address: string) => Promise<TopupResult>) | undefined;
 // Each request can cost the testnet a lookup, so one caller does not get to ask without end.
@@ -14,9 +14,9 @@ function service() {
   const rpc = process.env.RPC_URL || "https://beta-hub-26657.explorer-testnet.me";
   return (topup ??= createTopup({
     file: resolve(process.env.DATA_DIR || ".data", "topups.json"),
-    amount: BigInt(process.env.TOPUP_AMOUNT || "25000000"),
-    dailyCap: BigInt(process.env.TOPUP_DAILY_CAP || "500000000"),
-    hasMeId: async (address) => (await readMeId(REST_URL, address)) !== null,
+    amount: BigInt(process.env.TOPUP_AMOUNT || DEFAULTS.amount),
+    dailyCap: BigInt(process.env.TOPUP_DAILY_CAP || DEFAULTS.dailyCap),
+    meId: async (address) => (await readMeId(REST_URL, address))?.did ?? null,
     sender: teamSender(rpc, mnemonic, process.env.DENOM || DENOM),
   }));
 }

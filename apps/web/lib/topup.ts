@@ -1,4 +1,4 @@
-// Server only. Sends each new address a little testnet MEC from the team wallet, once.
+// Server only. Sends each new ME ID a little testnet MEC from the top-up wallet, once.
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 import { isAddress } from "@arrhessa/core";
@@ -23,7 +23,8 @@ export interface TopupOptions {
   file: string;
   amount: bigint;
   dailyCap: bigint;
-  hasMeId: (address: string) => Promise<boolean>;
+  /** The ME ID behind an address, or null if it has none. */
+  meId: (address: string) => Promise<string | null>;
   sender: Sender;
   now?: () => number;
 }
@@ -31,6 +32,7 @@ export interface TopupOptions {
 export type TopupResult =
   | "sent"
   | "already"
+  | "id_already"
   | "pending"
   | "no_me_id"
   | "daily_cap"
@@ -47,7 +49,12 @@ interface Entry {
   sent: boolean;
   /** The last block that can include the transfer. */
   expires?: number;
+  /** Whose ME ID it went to. Missing on records written before it was kept. */
+  did?: string;
 }
+
+/** 0.25 MEC each and 4 MEC a day: 16 new users. */
+export const DEFAULTS = { amount: 25_000_000n, dailyCap: 400_000_000n };
 
 // Only for records written before the expiry block was kept.
 const GIVE_UP_MS = 30 * 60_000;
@@ -70,7 +77,7 @@ export function createLimiter(most: number, windowMs: number, now = Date.now) {
 }
 
 export function createTopup(options: TopupOptions) {
-  const { file, amount, dailyCap, hasMeId, sender, now = Date.now } = options;
+  const { file, amount, dailyCap, meId, sender, now = Date.now } = options;
   let queue: Promise<unknown> = Promise.resolve();
 
   function load(): Record<string, Entry> {
@@ -110,7 +117,16 @@ export function createTopup(options: TopupOptions) {
       save(entries);
     }
 
-    if (!(await hasMeId(address))) return "no_me_id";
+    const did = await meId(address);
+    if (!did) return "no_me_id";
+    // One top-up a person: an ME ID can sit behind more than one wallet.
+    for (const [other, entry] of Object.entries(entries)) {
+      if (entry.did === undefined) {
+        entry.did = (await meId(other)) ?? "";
+        save(entries);
+      }
+      if (entry.did === did) return "id_already";
+    }
     const day = (time: number) => new Date(time).toISOString().slice(0, 10);
     const today = Object.values(entries)
       .filter((e) => day(e.at) === day(now()))
@@ -120,7 +136,7 @@ export function createTopup(options: TopupOptions) {
 
     const transfer = await sender.sign(address, amount);
     const { hash, expires } = transfer;
-    const entry = { hash, expires, amount: amount.toString(), at: now(), sent: false };
+    const entry = { hash, expires, did, amount: amount.toString(), at: now(), sent: false };
     save({ ...entries, [address]: entry });
     let ok: boolean;
     try {

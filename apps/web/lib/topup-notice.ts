@@ -8,6 +8,7 @@ const BY_HAND =
 const byHand: Record<string, string> = {
   empty: `Our free top-up wallet is empty. Your wallet and ME ID are fine. ${BY_HAND}`,
   already: `This address already had its top-up. If you have spent it: ${BY_HAND}`,
+  id_already: `Your ME ID already had its free top-up, on another wallet. ${BY_HAND}`,
   daily_cap: `Our free top-ups are used up for today and start again at 00:00 UTC. ${BY_HAND}`,
   not_configured: `Top-ups are not set up here. ${BY_HAND}`,
 };

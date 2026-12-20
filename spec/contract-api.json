@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "Arrhessa passport contract API (DRAFT)",
-  "$comment": "DRAFT: the whole file needs sign-off from both lanes.",
+  "title": "Arrhessa passport contract API",
+  "$comment": "Signed off by both lanes. The live contract (0.2.3) implements it.",
   "$defs": {
     "Uint64": {
       "type": "string",

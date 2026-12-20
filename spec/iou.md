@@ -1,6 +1,7 @@
 # IOU format
 
-**Status: DRAFT.** Needs sign-off from both lanes before anything is built on it as final.
+**Status: signed off by both lanes.** The live passport contract (0.2.3) enforces the signed bytes,
+digest, low-S, `seq`, equivocation and disallowed-payee rules below.
 
 An IOU is a running, signed promise from a passport's agent key to one payee: "I owe you `cumulative_amount` in total, as of call `seq`." A newer IOU to the same payee replaces the older one.
 
@@ -42,8 +43,6 @@ The verifier takes `chain_id` and `contract` from its own configuration, and the
 
 ## `seq`
 
-> **PROPOSED: needs Lane A sign-off**
-
 `seq` is a counter per `(passport_id, payee)`. The first call to a payee is `1` and each later call adds exactly 1. A payment with `seq` 0 is rejected, although the signature over it is well formed. This lets the contract enforce the per-call cap on cumulative IOUs:
 
 ```
@@ -52,13 +51,9 @@ new_cumulative - settled_cumulative <= (new_seq - settled_seq) * per_call_cap
 
 ## Equivocation
 
-> **PROPOSED: needs Lane A sign-off**
-
 Two IOUs with valid signatures from the passport's agent key, with the same `(passport_id, payee, seq)` and different `cumulative_amount`. Several IOUs to one payee with different `seq` are normal.
 
 ## Disallowed action
-
-> **PROPOSED: needs Lane A sign-off**
 
 "Disallowed" means the payee is not on the passport's allowed list. The signed bytes carry no route or action. If per-route rules are wanted, an `action` field has to be added before this format is frozen.
 

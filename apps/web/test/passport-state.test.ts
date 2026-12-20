@@ -121,9 +121,9 @@ describe("usedPercent", () => {
 });
 
 describe("dateTime", () => {
-  it("reads like Dec 17, 14:24 in local time", () => {
-    expect(dateTime(new Date(2026, 11, 17, 14, 24).getTime())).toBe("Dec 17, 14:24");
-    expect(dateTime(new Date(2026, 0, 5, 0, 7).getTime())).toBe("Jan 5, 00:07");
+  it("reads like Dec 17, 14:24 UTC, wherever the reader is", () => {
+    expect(dateTime(Date.UTC(2026, 11, 17, 14, 24))).toBe("Dec 17, 14:24 UTC");
+    expect(dateTime(Date.UTC(2026, 0, 31, 23, 7))).toBe("Jan 31, 23:07 UTC");
   });
 });
 

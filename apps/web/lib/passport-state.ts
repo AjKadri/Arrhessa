@@ -83,11 +83,11 @@ export function usedPercent(spent: string, cap: string): number {
   return Math.min(100, percent);
 }
 
-const month = new Intl.DateTimeFormat("en-US", { month: "short" });
+const month = new Intl.DateTimeFormat("en-US", { month: "short", timeZone: "UTC" });
 
-/** "Dec 17, 14:24", in the reader's time zone. */
+/** "Dec 17, 14:24 UTC", the zone the chain and the run records use. */
 export function dateTime(time: number): string {
   const d = new Date(time);
   const two = (n: number) => String(n).padStart(2, "0");
-  return `${month.format(d)} ${d.getDate()}, ${two(d.getHours())}:${two(d.getMinutes())}`;
+  return `${month.format(d)} ${d.getUTCDate()}, ${two(d.getUTCHours())}:${two(d.getUTCMinutes())} UTC`;
 }

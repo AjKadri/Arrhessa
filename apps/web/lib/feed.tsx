@@ -92,7 +92,7 @@ function describe({ type, attributes: a }: FeedItem): string {
     case "slashed":
       return `The API was paid ${mec(a.amount)} from the bond`;
     case "frozen":
-      return "Frozen after three strikes";
+      return "The owner's whole ME ID is frozen after three strikes";
     case "withdrawn":
       return "Owner withdrew what was left";
     default:

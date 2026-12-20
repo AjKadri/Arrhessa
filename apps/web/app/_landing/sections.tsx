@@ -29,9 +29,11 @@ export function Comparison() {
             {rows.map(([what, a, b, c]) => (
               <tr key={what}>
                 <th scope="row">{what}</th>
-                <td>{a}</td>
-                <td>{b}</td>
-                <td className="lp-us">{c}</td>
+                <td data-label="Agent with its own wallet">{a}</td>
+                <td data-label="Prepaid API keys">{b}</td>
+                <td data-label="Arrhessa" className="lp-us">
+                  {c}
+                </td>
               </tr>
             ))}
           </tbody>
@@ -110,7 +112,7 @@ const faq: [string, string][] = [
   ],
   [
     "What happens at the third strike?",
-    "The owner's passports freeze. APIs get 10 minutes to settle what they already served, and then the bond stops paying.",
+    "It freezes the owner's whole ME ID, so every passport on it. APIs get 10 minutes to settle what they already served, and then the bond stops paying.",
   ],
   [
     "What is real, and what is not?",

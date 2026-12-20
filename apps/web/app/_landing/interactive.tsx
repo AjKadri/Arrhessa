@@ -46,8 +46,8 @@ export function TryIt() {
         </p>
         <p>
           That is one strike on your ME ID. The{" "}
-          <strong>{rules.FREEZE_THRESHOLD}rd strike freezes</strong> the passport, and the bond
-          stops paying.
+          <strong>{rules.FREEZE_THRESHOLD}rd strike freezes your whole ME ID</strong>: every
+          passport on it, and the bond stops paying.
         </p>
         <p className="lp-muted">
           Your budget of {budget.toFixed(2)} MEC is the most the agent can ever spend without a

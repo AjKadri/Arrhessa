@@ -47,6 +47,8 @@ export type RejectReason =
 interface Pending {
   seq: bigint;
   cumulative: bigint;
+  /** What this IOU adds to what was already signed. */
+  added: bigint;
 }
 
 const b64 = (bytes: Uint8Array) => Buffer.from(bytes).toString("base64");
@@ -102,7 +104,7 @@ export function arrhessa(options: PaywallOptions) {
     if (unsettled > BigInt(passport.budget_remaining)) return "over_allowance";
     if (BigInt(passport.spent_today) + unsettled > BigInt(passport.daily_cap)) return "over_cap";
 
-    const reserved = { seq: iou.seq, cumulative: iou.cumulativeAmount };
+    const reserved = { seq: iou.seq, cumulative: iou.cumulativeAmount, added: delta };
     pending.set(id, (pending.get(id) ?? new Set()).add(reserved));
     return reserved;
   }
@@ -197,7 +199,7 @@ export function arrhessa(options: PaywallOptions) {
               passportId: id,
               payee,
               seq: iou.seq.toString(),
-              amount: price.toString(),
+              amount: reserved.added.toString(),
             });
           } catch (error) {
             // Reporting must never take down a call that is already charged.

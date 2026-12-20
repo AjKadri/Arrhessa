@@ -24,6 +24,31 @@ function highS(value: string) {
   return encodeIouHeader({ ...iou, signature });
 }
 
+describe("what a call added", () => {
+  it("is reported as the IOU's increase, not the price", async () => {
+    const added: string[] = [];
+    const paywall = arrhessa({
+      price: PRICE,
+      payee: "summarise",
+      client: (await chain()).as("relayer"),
+      chainId,
+      contract,
+      ledger: memoryLedger(),
+      onAccept: (call) => added.push(call.amount),
+    });
+    const server = createServer((req, res) => void paywall(req, res, () => res.end("done")));
+    await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
+    open.push(() => server.close());
+    const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}/`;
+    const pay = (seq: bigint, total: bigint) =>
+      fetch(url, { headers: { "x-iou": header(seq, total) } });
+    await pay(1n, PRICE);
+    // Five calls' worth in one IOU, as a rogue run signs.
+    await pay(6n, 6n * PRICE);
+    expect(added).toEqual([String(PRICE), String(5n * PRICE)]);
+  });
+});
+
 describe("paywall refusals", () => {
   it.each<[string, string]>([
     ["bad_signature", highS(header(1n, PRICE))],

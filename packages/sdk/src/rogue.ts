@@ -79,7 +79,7 @@ export async function rogueRun(options: RogueOptions): Promise<RogueResult> {
     // vault or in today's cap, whichever is less.
     units = (free < headroom ? free : headroom) / (2n * price) + 1n;
     // Short means: each IOU fits on its own, both together do not.
-    if (free <= 0n || headroom <= 0n) {
+    if (free < price || headroom < price) {
       throw new RogueImpossible("this passport has already spent its budget or its daily limit");
     }
     if (units > fits(first.payee) || units > fits(second.payee)) {

@@ -118,6 +118,17 @@ describe("slowMeId", () => {
   });
 });
 
+describe("rogueBlocked allowances", () => {
+  const passport = { budget_remaining: "11000000", daily_cap: "10000000", spent_today: "0" };
+
+  it("says when the allowances are too small for what is left", () => {
+    // 0.10 is free today, so each API would be owed 0.06, past an allowance of 0.05.
+    expect(rogueBlocked(passport, 1_000_000n, ["5000000", "5000000"])).toMatch(/allowance/);
+    expect(rogueBlocked(passport, 1_000_000n, ["6000000", "6000000"])).toBeUndefined();
+    expect(rogueBlocked(passport, 1_000_000n, ["6000000", "5000000"])).toMatch(/allowance/);
+  });
+});
+
 describe("rogueBlocked", () => {
   const passport = { budget_remaining: "5000000", daily_cap: "10000000", spent_today: "0" };
   const blocked = (over: Partial<typeof passport>) =>

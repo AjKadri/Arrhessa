@@ -105,6 +105,16 @@ describe("rogueRun", () => {
     await expect(run(spent).done).rejects.toThrow("already spent its budget or its daily limit");
   });
 
+  it("says the budget is used up when less than one call is free", async () => {
+    const store = memoryStore();
+    await store.update('["test-1","me1contract","1"]', () => ({
+      a: { seq: 3n, cumulative: 3n * PRICE - 1n },
+    }));
+    await expect(run(client(), store).done).rejects.toThrow(
+      "already spent its budget or its daily limit",
+    );
+  });
+
   it("reports each step as it really happens: signed, then each API's answer", async () => {
     const steps: string[] = [];
     await run(client(), memoryStore(), {

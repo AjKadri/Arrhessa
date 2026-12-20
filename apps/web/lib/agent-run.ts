@@ -144,12 +144,21 @@ export function rogueProgress(
 export function rogueBlocked(
   passport: { budget_remaining: string; daily_cap: string; spent_today: string },
   price: bigint,
+  /** The two APIs' allowances. */
+  allowances: string[] = [],
 ): string | undefined {
   if (BigInt(passport.budget_remaining) < price) {
     return "This passport's budget is used up, so there's nothing left to overspend. Add funds, or open a new passport.";
   }
   if (BigInt(passport.daily_cap) - BigInt(passport.spent_today) < price) {
     return "Today's limit is used up, so there's nothing left to overspend. Try again after 00:00 UTC, or open a new passport.";
+  }
+  // Each API is signed just over half of what is left, and that has to fit its allowance.
+  const left = BigInt(passport.daily_cap) - BigInt(passport.spent_today);
+  const budget = BigInt(passport.budget_remaining);
+  const each = ((budget < left ? budget : left) / (2n * price) + 1n) * price;
+  if (allowances.some((a) => BigInt(a) < each)) {
+    return "This passport holds more than a rogue run can overspend: an API's allowance is too small for it. Make some paid calls first, or open a new passport with the defaults.";
   }
   return undefined;
 }

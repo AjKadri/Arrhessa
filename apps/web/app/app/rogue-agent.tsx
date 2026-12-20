@@ -128,7 +128,13 @@ export function RogueAgent({
   // While a run is under way its own steps say what is happening.
   const blocked =
     !running && !done && allowed.length > 0
-      ? rogueBlocked(passport, BigInt(allowed[0]!.price))
+      ? rogueBlocked(
+          passport,
+          BigInt(allowed[0]!.price),
+          allowed
+            .slice(0, 2)
+            .map((api) => passport.allowed.find((a) => a.payee === api.payee)?.allowance ?? "0"),
+        )
       : undefined;
   return (
     <>

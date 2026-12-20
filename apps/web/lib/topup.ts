@@ -10,7 +10,12 @@ export interface Sender {
   /** What the top-up wallet holds. */
   balance(): Promise<bigint>;
   /** Signs a transfer without sending it, so its hash is known first. */
-  sign(to: string, amount: bigint): Promise<{ hash: string; broadcast(): Promise<boolean> }>;
+  sign(
+    to: string,
+    amount: bigint,
+  ): Promise<{ hash: string; expires: number; broadcast(): Promise<boolean> }>;
+  /** The chain's latest block. */
+  height(): Promise<number>;
   find(hash: string): Promise<"ok" | "failed" | "unknown">;
 }
 
@@ -32,6 +37,7 @@ export type TopupResult =
   | "empty"
   | "bad_address"
   | "failed"
+  | "busy"
   | "chain_unreachable";
 
 interface Entry {
@@ -39,10 +45,29 @@ interface Entry {
   amount: string;
   at: number;
   sent: boolean;
+  /** The last block that can include the transfer. */
+  expires?: number;
 }
 
-// A transfer expires on chain long before this, so sending again cannot pay twice.
+// Only for records written before the expiry block was kept.
 const GIVE_UP_MS = 30 * 60_000;
+/** Requests are handled one at a time, so beyond this a caller would only sit and wait. */
+const MOST_WAITING = 10;
+
+/** Allows each key `most` requests in every window. */
+export function createLimiter(most: number, windowMs: number, now = Date.now) {
+  let since = 0;
+  const seen = new Map<string, number>();
+  return (key: string): boolean => {
+    if (now() - since >= windowMs) {
+      since = now();
+      seen.clear();
+    }
+    const count = (seen.get(key) ?? 0) + 1;
+    seen.set(key, count);
+    return count <= most;
+  };
+}
 
 export function createTopup(options: TopupOptions) {
   const { file, amount, dailyCap, hasMeId, sender, now = Date.now } = options;
@@ -69,12 +94,18 @@ export function createTopup(options: TopupOptions) {
     const previous = entries[address];
     if (previous?.sent) return "already";
     if (previous) {
+      // The height first: a transfer can then not slip in between the two questions.
+      const height = previous.expires === undefined ? 0 : await sender.height();
       const found = await sender.find(previous.hash);
       if (found === "ok") {
         save({ ...entries, [address]: { ...previous, sent: true } });
         return "already";
       }
-      if (found === "unknown" && now() - previous.at < GIVE_UP_MS) return "pending";
+      const mayStillLand =
+        previous.expires === undefined
+          ? now() - previous.at < GIVE_UP_MS
+          : height <= previous.expires;
+      if (found === "unknown" && mayStillLand) return "pending";
       delete entries[address];
       save(entries);
     }
@@ -88,7 +119,8 @@ export function createTopup(options: TopupOptions) {
     if ((await sender.balance()) < amount + TOPUP_FEE) return "empty";
 
     const transfer = await sender.sign(address, amount);
-    const entry = { hash: transfer.hash, amount: amount.toString(), at: now(), sent: false };
+    const { hash, expires } = transfer;
+    const entry = { hash, expires, amount: amount.toString(), at: now(), sent: false };
     save({ ...entries, [address]: entry });
     let ok: boolean;
     try {
@@ -106,9 +138,12 @@ export function createTopup(options: TopupOptions) {
   }
 
   /** One request at a time: the wallet has one sequence number and one daily total. */
+  let waiting = 0;
   return (address: string): Promise<TopupResult> => {
+    if (waiting >= MOST_WAITING) return Promise.resolve("busy");
+    waiting++;
     const result = queue.then(() => handle(address).catch((): TopupResult => "chain_unreachable"));
     queue = result;
-    return result;
+    return result.finally(() => waiting--);
   };
 }

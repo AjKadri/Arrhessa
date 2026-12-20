@@ -3,7 +3,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { addressOf, publicKeyOf } from "@arrhessa/core";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { createTopup, type Sender, type TopupOptions } from "../lib/topup.ts";
+import { createLimiter, createTopup, type Sender, type TopupOptions } from "../lib/topup.ts";
+import { topupNotice } from "../lib/topup-notice.ts";
 
 const address = (n: number) => addressOf(publicKeyOf(new Uint8Array(32).fill(n)));
 let folder: string;
@@ -12,12 +13,15 @@ let outcome: "ok" | "rejected" | "lost";
 let found: "ok" | "failed" | "unknown";
 let time: number;
 let held: bigint;
+let tip: number;
 
 const sender: Sender = {
   balance: async () => held,
+  height: async () => tip,
   async sign(to) {
     return {
       hash: `H${sent.length}`,
+      expires: tip + 100,
       async broadcast() {
         if (outcome === "lost") throw new Error("timeout");
         if (outcome === "ok") sent.push(to);
@@ -45,6 +49,7 @@ beforeEach(async () => {
   outcome = "ok";
   found = "unknown";
   held = 1_000_000n;
+  tip = 500;
   time = Date.parse("2026-12-11T10:00:00Z");
 });
 afterEach(() => rm(folder, { recursive: true, force: true }));
@@ -99,6 +104,50 @@ describe("top-up", () => {
     expect(sent).toEqual([]);
     held = 10_010n;
     expect(await make()(address(1))).toBe("sent");
+  });
+
+  it("does not send again while the chain has not passed the transfer's last block", async () => {
+    outcome = "lost";
+    await make()(address(1));
+    outcome = "ok";
+    // A halted chain: hours go by, no blocks do, and the transfer is still waiting.
+    time += 6 * 3600_000;
+    expect(await make()(address(1))).toBe("pending");
+    tip = 601;
+    expect(await make()(address(1))).toBe("sent");
+  });
+
+  it("turns requests away once too many are waiting", async () => {
+    let release = () => {};
+    const held = new Promise<void>((done) => (release = done));
+    const topup = make({ hasMeId: () => held.then(() => false) });
+    const waiting = Array.from({ length: 10 }, (_, i) => topup(address(i + 1)));
+    expect(await topup(address(20))).toBe("busy");
+    release();
+    expect(await Promise.all(waiting)).toEqual(Array(10).fill("no_me_id"));
+    expect(await topup(address(20))).toBe("no_me_id");
+  });
+
+  it("lets one caller ask only so often", () => {
+    const allow = createLimiter(3, 60_000, () => time);
+    expect([1, 2, 3, 4].map(() => allow("a"))).toEqual([true, true, true, false]);
+    expect(allow("b")).toBe(true);
+    time += 60_000;
+    expect(allow("a")).toBe(true);
+  });
+
+  it("sends people to the faucet only when its own top-up cannot pay them", () => {
+    for (const result of ["empty", "daily_cap", "already", "not_configured"]) {
+      expect(topupNotice(result).byHand).toBe(true);
+    }
+    expect(topupNotice("empty").text).toContain("try again later");
+    // A refused transfer, such as a clash with the wallet's other sends, passes on a retry.
+    for (const result of ["failed", "busy", "chain_unreachable"]) {
+      expect(topupNotice(result)).toEqual({
+        text: "The top-up did not go through yet. Retry in a moment.",
+        byHand: false,
+      });
+    }
   });
 
   it("reports an outage instead of refusing", async () => {

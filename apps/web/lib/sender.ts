@@ -19,6 +19,10 @@ export function teamSender(rpc: string, mnemonic: string, denom: string): Sender
       const { client, from } = await connect();
       return BigInt((await client.getBalance(from, denom)).amount);
     },
+    async height() {
+      const { client } = await connect();
+      return client.getHeight();
+    },
     async sign(to, amount) {
       const { client, from } = await connect();
       const message = {
@@ -26,11 +30,12 @@ export function teamSender(rpc: string, mnemonic: string, denom: string): Sender
         value: { fromAddress: from, toAddress: to, amount: [{ denom, amount: String(amount) }] },
       };
       const fee = { gas: "200000", amount: [{ denom, amount: String(TOPUP_FEE) }] };
-      const expires = BigInt((await client.getHeight()) + 100);
-      const signed = await client.sign(from, [message], fee, "", undefined, expires);
+      const expires = (await client.getHeight()) + 100;
+      const signed = await client.sign(from, [message], fee, "", undefined, BigInt(expires));
       const bytes = TxRaw.encode(signed).finish();
       return {
         hash: toHex(sha256(bytes)).toUpperCase(),
+        expires,
         async broadcast() {
           try {
             const result = await client.broadcastTx(bytes);

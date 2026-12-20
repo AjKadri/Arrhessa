@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { formatMec, type MeId } from "@arrhessa/core";
 import { DEMO_AGENT_DID, FAUCET_URL, SIMULATED } from "../../lib/config.ts";
+import { RETRY, topupNotice } from "../../lib/topup-notice.ts";
 import { slowMeId } from "../../lib/agent-run.ts";
 import { balanceOf, meIdOf } from "../../lib/chain.ts";
 import { load, save, saveOnce } from "../../lib/db.ts";
@@ -140,31 +141,17 @@ function Onboarding({ wallet }: { wallet: Wallet }) {
   const [usedUp, setUsedUp] = useState(false);
   const askTopup = useCallback(async () => {
     setTopup("Sending you a little MEC…");
-    // None of these is the user's doing, and the faucet for MEC can be down too.
-    const byHand =
-      "You can claim test MEC on the faucet's main tab. If that faucet is down, try again later.";
-    const empty = `Our free top-up wallet is empty. Your wallet and ME ID are fine. ${byHand}`;
-    const messages: Record<string, string> = {
-      sent: "Sent. Waiting for the chain to show it.",
-      already: `This address already had its top-up. If you have spent it: ${byHand}`,
-      pending: "A top-up is on its way.",
-      empty,
-      // The chain refused the transfer.
-      failed: `Our free top-up did not go through. Your wallet and ME ID are fine. ${byHand}`,
-      daily_cap: `Our free top-ups are used up for today and start again at 00:00 UTC. ${byHand}`,
-      not_configured: `Top-ups are not set up here. ${byHand}`,
-    };
-    const retry = "The top-up did not go through yet. Retry in a moment.";
     try {
       const response = await fetch("/api/topup", {
         method: "POST",
         body: JSON.stringify({ address }),
       });
       const { result } = (await response.json()) as { result: string };
-      setTopup(messages[result] ?? retry);
-      setUsedUp(["already", "empty", "failed", "daily_cap", "not_configured"].includes(result));
+      const notice = topupNotice(result);
+      setTopup(notice.text);
+      setUsedUp(notice.byHand);
     } catch {
-      setTopup(retry);
+      setTopup(RETRY);
       setUsedUp(false);
     }
   }, [address]);

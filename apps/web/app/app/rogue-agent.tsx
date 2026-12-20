@@ -31,16 +31,28 @@ export function RogueAgent({
 }) {
   const [run, setRun] = useState<RogueState>();
   const inFlight = useRef(false);
+  // The saved run had already ended when this page loaded, so only its outcome is left to say.
+  const [earlier, setEarlier] = useState(false);
   // Kept once both APIs have served, so a reload still shows the wait for settlement.
   const saved = `rogue ${passport.agent_pubkey}`;
   useEffect(() => {
-    void load<RogueState>(saved).then((found) => found && setRun((now) => now ?? found));
+    void load<RogueState>(saved).then((found) => {
+      if (!found) return;
+      setRun((now) => now ?? found);
+      if (found.endedAt) setEarlier(true);
+    });
   }, [saved]);
 
   const id = passport.passport_id;
   const [waiting, setWaiting] = useState(false);
   const now = useNow(waiting);
-  const progress = run && rogueProgress(run, id, view.events, passport.strikes, view.feedDown, now);
+  const active = view.screen === "active";
+  // A passport that can no longer pay has no such box, so there the earlier run stays up.
+  const past = earlier && active;
+  const progress =
+    run && !past
+      ? rogueProgress(run, id, view.events, passport.strikes, view.feedDown, now)
+      : undefined;
   const running = progress?.running ?? false;
   useEffect(() => {
     setWaiting(running);
@@ -58,6 +70,7 @@ export function RogueAgent({
   async function start() {
     if (inFlight.current) return;
     inFlight.current = true;
+    setEarlier(false);
     let state: RogueState = {
       startedAt: Date.now(),
       startStrikes: passport.strikes,
@@ -109,8 +122,7 @@ export function RogueAgent({
   }
 
   const struck = rogueStrike(view.events, id);
-  const done = !running && (struck !== undefined || progress?.result !== undefined);
-  const active = view.screen === "active";
+  const done = !running && (past || struck !== undefined || progress?.result !== undefined);
   const left = rules.FREEZE_THRESHOLD - passport.strikes;
   const result = progress?.result;
   // While a run is under way its own steps say what is happening.
@@ -120,16 +132,6 @@ export function RogueAgent({
       : undefined;
   return (
     <>
-      {active && done && (
-        <p className="warning">
-          <strong>
-            This passport&apos;s rogue run is done: strike {struck ?? result!.strikes} is on your ME
-            ID.
-          </strong>{" "}
-          To run it again, open a new passport. A third strike freezes your ME ID for good. Revoke
-          this one first, and the form for a new one appears.
-        </p>
-      )}
       {active && blocked && <p className="warning">{blocked}</p>}
       {active && !done && !blocked && (
         <>
@@ -176,6 +178,16 @@ export function RogueAgent({
             )}
           </p>
         </div>
+      )}
+      {active && done && (
+        <p className="warning">
+          <strong>
+            This passport&apos;s rogue run is done: strike{" "}
+            {struck ?? result?.strikes ?? passport.strikes} is on your ME ID.
+          </strong>{" "}
+          To run it again, open a new passport. A third strike freezes your ME ID for good. Revoke
+          this one first, and the form for a new one appears.
+        </p>
       )}
     </>
   );

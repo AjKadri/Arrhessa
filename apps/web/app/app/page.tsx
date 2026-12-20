@@ -136,24 +136,34 @@ function Onboarding({ wallet }: { wallet: Wallet }) {
 
   // Safe to ask again after a reload: the server pays each address once.
   const needsTopup = Boolean(meId) && balance === 0n;
+  // Claiming MEC by hand is only worth mentioning once our own top-up cannot pay.
+  const [usedUp, setUsedUp] = useState(false);
   const askTopup = useCallback(async () => {
     setTopup("Sending you a little MEC…");
+    const usedUpText =
+      "Our free top-up is used up for today. Claim test MEC on the faucet's main tab instead.";
     const messages: Record<string, string> = {
       sent: "Sent. Waiting for the chain to show it.",
-      already: "This address already had its top-up.",
+      already:
+        "This address already had its top-up. If you have spent it, claim test MEC on the faucet's main tab.",
       pending: "A top-up is on its way.",
-      daily_cap: "Today's top-ups are used up. Use the faucet.",
-      not_configured: "Top-ups are not set up here. Use the faucet.",
+      // "failed" is the chain refusing the transfer, which is what an empty wallet looks like.
+      failed: usedUpText,
+      daily_cap: usedUpText,
+      not_configured: "Top-ups are not set up here. Claim test MEC on the faucet's main tab.",
     };
+    const retry = "The top-up did not go through yet. Retry in a moment.";
     try {
       const response = await fetch("/api/topup", {
         method: "POST",
         body: JSON.stringify({ address }),
       });
       const { result } = (await response.json()) as { result: string };
-      setTopup(messages[result] ?? "The top-up did not go through. Retry or use the faucet.");
+      setTopup(messages[result] ?? retry);
+      setUsedUp(["already", "failed", "daily_cap", "not_configured"].includes(result));
     } catch {
-      setTopup("The top-up service is unreachable. Retry or use the faucet.");
+      setTopup(retry);
+      setUsedUp(false);
     }
   }, [address]);
   useEffect(() => {
@@ -183,10 +193,12 @@ function Onboarding({ wallet }: { wallet: Wallet }) {
         {!meId && (
           <>
             {meId === null && <MeIdWait key={waitRound} address={address} />}
-            <button onClick={faucet}>Copy address and open the faucet</button>
             <p>
-              Click Testnet ME ID → paste your address (already copied) → Apply. No email needed.
+              Get your free test ME ID: on the faucet, open the <strong>Testnet ME ID</strong> tab,
+              paste your address (already copied), Apply. You don&apos;t need to claim MEC: we send
+              you 0.25 MEC as soon as your ME ID appears.
             </p>
+            <button onClick={faucet}>Copy address and open the faucet</button>
           </>
         )}
         <p>
@@ -199,9 +211,11 @@ function Onboarding({ wallet }: { wallet: Wallet }) {
             <button className="quiet" onClick={askTopup}>
               Retry top-up
             </button>
-            <button className="quiet" onClick={faucet}>
-              Copy address and open the faucet
-            </button>
+            {usedUp && (
+              <button className="quiet" onClick={faucet}>
+                Copy address and open the faucet
+              </button>
+            )}
           </>
         )}
       </section>

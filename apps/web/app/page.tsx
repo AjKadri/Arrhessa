@@ -32,9 +32,19 @@ export default function Landing() {
               strike.
             </p>
             <HeroNumbers />
-            <a className="lp-btn" href="/app">
-              Open app →
-            </a>
+            <div className="lp-actions">
+              <a className="lp-btn" href="/app">
+                Open app →
+              </a>
+              <a
+                className="lp-btn lp-btn-ghost"
+                href="https://youtu.be/3JxFYf7hcKU"
+                target="_blank"
+                rel="noopener"
+              >
+                Watch the demo (3 min)
+              </a>
+            </div>
           </div>
           <LivePassport />
         </section>
@@ -89,6 +99,9 @@ export default function Landing() {
         <span>Arrhessa · built for HARBOR, the MetaEarth Hackathon 2026</span>
         <nav>
           <a href="/app">App</a>
+          <a href="https://youtu.be/3JxFYf7hcKU" target="_blank" rel="noopener">
+            Demo video
+          </a>
           <a href="https://github.com/AjKadri/Arrhessa" target="_blank" rel="noopener">
             GitHub
           </a>

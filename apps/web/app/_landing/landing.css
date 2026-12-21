@@ -59,6 +59,19 @@
 .lp .lp-btn:hover {
   transform: translateY(-2px);
 }
+.lp .lp-btn-ghost {
+  background: transparent;
+  color: var(--text, inherit);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+.lp .lp-btn-ghost:hover {
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+.lp .lp-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
 .lp .lp-btn-small {
   padding: 8px 18px;
   font-size: 0.95rem;

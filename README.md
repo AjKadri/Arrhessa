@@ -4,6 +4,8 @@
 
 **Live: [arrhessa.ajkadri.dev](https://arrhessa.ajkadri.dev)** (ME Network testnet, no real money)
 
+Demo video (3 min): https://youtu.be/3JxFYf7hcKU
+
 ## Try it
 
 The ME ID step takes a few minutes. While it does, look at a passport with history:
